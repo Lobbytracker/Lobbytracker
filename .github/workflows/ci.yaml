@@ -51,7 +51,7 @@ jobs:
         run: uv run pylint src/ --ignore=tests
 
       - name: Initialize test database
-        run: make init-test-db
+        run: uv run --directory src python -m db.initialize_test_db
 
       - name: Load shared test data
         run: uv run --directory src python -m populate_test_data

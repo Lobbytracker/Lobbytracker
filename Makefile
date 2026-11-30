@@ -4,7 +4,9 @@ init-db:
 	PYTHONPATH=src uv run src/db/initialize_db.py
 
 init-test-db:
+	docker compose exec db createdb -U postgres lobbytracker_test
 	uv run --directory src python -m db.initialize_test_db
+	uv run --directory src python -m populate_test_data
 
 reset-db:
 	docker compose exec db psql -U postgres -d lobbytracker -c 'DROP SCHEMA public CASCADE; CREATE SCHEMA public;'
