@@ -35,3 +35,8 @@ disable = ["missing-module-docstring"]
 
 [tool.ruff]
 exclude = ["src/tests/"]
+
+[tool.pylint.design]
+max-attributes = 8
+max-args = 6
+max-positional-arguments = 6
