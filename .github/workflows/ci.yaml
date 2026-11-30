@@ -14,7 +14,21 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/lobbytracker_test
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: lobbytracker_test
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
 
     steps:
       - name: Check out source code
@@ -35,6 +49,12 @@ jobs:
 
       - name: Run Pylint
         run: uv run pylint src/ --ignore=tests
+
+      - name: Initialize test database
+        run: make init-test-db
+
+      - name: Load shared test data
+        run: uv run --directory src python -m populate_test_data
 
       - name: Run tests with coverage
         run: uv run coverage run --branch -m pytest src

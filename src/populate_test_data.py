@@ -1,3 +1,11 @@
+import asyncio
+from datetime import datetime
+
+import asyncpg
+
+from config import TEST_DATABASE_URL
+
+
 def populate_evaluations_test_data():
     """Populates the evaluations test data."""
     llm_output = [
@@ -192,3 +200,61 @@ def populate_prompt_data():
 
     ]
     return prompts
+
+
+async def add_score_test_cases(conn):
+    """Add reference answers, a failed-only run (3), and an empty run (4)."""
+    await conn.execute("""
+        INSERT INTO goldenStandard (document_id, concept_id) VALUES (1, 6), (3, 4);
+        INSERT INTO evaluationRuns (id, model, prompt, start_time, end_time, completed_all)
+        VALUES (3, 'test-model', 'TEST PROMPT', now(), now(), false),
+               (4, 'test-model', 'TEST PROMPT', now(), now(), false);
+        INSERT INTO llmOutput (run_id, document_id, concept_id, status)
+        VALUES (3, 1, 6, 'failed');
+    """)
+
+
+async def populate_test_database():
+    """Load shared examples into a freshly initialized test database."""
+    conn = await asyncpg.connect(TEST_DATABASE_URL)
+    try:
+        async with conn.transaction():
+            for doc in populate_documents_test_data():
+                await conn.execute(
+                    "INSERT INTO files (id, document_id, filename, author, content) "
+                    "VALUES ($1, $2, $3, $4, $5)",
+                    doc["id"], doc["document_id"], doc["fileName"], doc["author"], doc["content"],
+                )
+            for concept in populate_concepts_test_data():
+                await conn.execute(
+                    "INSERT INTO concepts (id, stance_label, concept) VALUES ($1, $2, $3)",
+                    concept["id"], concept["stance_label"], concept["concept"],
+                )
+            for run in populate_evaluation_runs_test_data():
+                await conn.execute("INSERT INTO prompts (prompt) VALUES ($1)", run["prompt"])
+                await conn.execute(
+                    "INSERT INTO evaluationRuns "
+                    "(id, model, prompt, start_time, end_time, repetitions, completed_all) "
+                    "VALUES ($1, $2, $3, $4, $5, $6, $7)",
+                    run["id"], run["model"], run["prompt"],
+                    datetime.fromisoformat(run["start_time"]), datetime.fromisoformat(run["end_time"]),
+                    run["repetitions"], run["completed_all"],
+                )
+            for row in populate_llm_output_test_data():
+                await conn.execute(
+                    "INSERT INTO llmOutput (run_id, document_id, concept_id, present, passage, agreement, status) "
+                    "VALUES ($1, $2, $3, $4, $5, $6, $7)",
+                    row["run_id"], row["document_id"], row["concept_id"], row["present"],
+                    row["passage"], row["agreement"], row["status"],
+                )
+            await add_score_test_cases(conn)
+            for table in ("files", "concepts", "evaluationruns"):
+                await conn.execute(
+                    f"SELECT setval(pg_get_serial_sequence('{table}', 'id'), MAX(id)) FROM {table}"
+                )
+    finally:
+        await conn.close()
+
+
+if __name__ == "__main__":
+    asyncio.run(populate_test_database())
