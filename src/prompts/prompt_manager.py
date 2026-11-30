@@ -1,0 +1,35 @@
+import asyncio
+import db.db_calls as db
+
+class PromptManager:
+    """Class for managing prompt information."""
+    def __init__(self, all_prompts=None):
+        if all_prompts is None:
+            self.all_prompts = self.get_all_from_db()
+        else:
+            self.all_prompts = all_prompts
+
+    def get_all_from_db(self):
+        """Returns all prompts from the database."""
+        return [dict(row) for row in asyncio.run(db.get_prompts())]
+
+    def refresh(self):
+        """Reloads the prompts from the database."""
+        self.all_prompts = self.get_all_from_db()
+
+    def select_prompt(self, prompt_id: int):
+        """Returns the prompt with the given id, or None."""
+        return next((p for p in self.all_prompts if p["id"] == prompt_id), None)
+
+    def get_default(self):
+        """Returns the default prompt, or None if none is set."""
+        return next((p for p in self.all_prompts if p["is_default"]), None)
+
+    def set_default(self, prompt_id: int):
+        """Sets the default in the database and refreshes the list."""
+        asyncio.run(db.set_default_prompt(prompt_id))
+        self.refresh()
+
+    def get_all_ids(self):
+        """Get all prompt IDs."""
+        return {p["id"] for p in self.all_prompts}
