@@ -4,7 +4,7 @@ import asyncpg
 from db.db_calls import add_prompt
 from ai.ai import LlmManager, get_available_models
 from ai.batch import BatchManager
-from config import DEFAULT_MODEL, MIN_PROMPT_LENGTH
+from config import DEFAULT_MODEL, MIN_PROMPT_LENGTH, DEFAULT_PROMPT
 from error_handling import BackToMenu
 
 
@@ -20,6 +20,11 @@ class App:
         self.prompts = prompts
         self.selected_model = DEFAULT_MODEL
         self.selected_prompt = None
+
+    def get_active_prompt(self):
+        """Returns the text of the selected prompt, else the default's, else the config fallback."""
+        prompt = self.selected_prompt or self.prompts.get_default()
+        return prompt["prompt"] if prompt else DEFAULT_PROMPT
 
     def print_instructions(self):
         """Displays the command menu."""
@@ -40,7 +45,7 @@ class App:
         selected_concepts = self.concepts.select_concepts(concept_ids)
         self.tui.print_cancel_hint()
         manager = LlmManager(
-            selected_documents[0], selected_concepts, model=self.selected_model
+            selected_documents[0], selected_concepts, model=self.selected_model, prompt=self.get_active_prompt(),
         )
         run_id = manager.create_evaluation_run()
         completed_all = False
@@ -68,7 +73,7 @@ class App:
             0:2
         ]  # limit to first two concepts for testing
 
-        manager = LlmManager(documents, concepts, model=self.selected_model)
+        manager = LlmManager(documents, concepts, model=self.selected_model, prompt=self.get_active_prompt())
         run_id = manager.create_evaluation_run()
         completed_all = False
 
@@ -107,7 +112,7 @@ class App:
             except asyncpg.exceptions.UniqueViolationError:
                 self.tui.io.output("Tämä prompti on jo olemassa.")
                 continue
-
+            self.prompts.refresh()
             self.tui.io.output(f"Prompti lisätty (id {prompt_id}).")
             return
 
@@ -181,9 +186,13 @@ class App:
         concepts = self.concepts.all_concepts
         self.tui.print_cancel_hint()
         batch_manager = BatchManager(
-            self.tui, selected_documents, concepts, self.selected_model
+            self.tui,
+            selected_documents,
+            concepts,
+            self.selected_model,
+            self.get_active_prompt(),
         )
-        run_id = batch_manager.batch_call()
+        run_id, _, _ = batch_manager.batch_call()
         self.calculate_f1(run_id)
 
     def calculate_f1(self, run_id=None):
