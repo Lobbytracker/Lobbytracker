@@ -19,11 +19,13 @@ class PromptManager:
 
     def select_prompt(self, prompt_id: int):
         """Returns the prompt with the given id, or None."""
-        return next((p for p in self.all_prompts if p["id"] == prompt_id), None)
+        prompt = asyncio.run(db.get_prompt_by_id(prompt_id))
+        return dict(prompt) if prompt is not None else None
 
     def get_default(self):
         """Returns the default prompt, or None if none is set."""
-        return next((p for p in self.all_prompts if p["is_default"]), None)
+        prompt = asyncio.run(db.get_default_prompt())
+        return dict(prompt) if prompt is not None else None
 
     def set_default(self, prompt_id: int):
         """Sets the default in the database and refreshes the list."""

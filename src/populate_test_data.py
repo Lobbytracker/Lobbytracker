@@ -169,3 +169,26 @@ def populate_llm_output_test_data():
         },
     ]
     return llm_output
+
+def populate_prompt_data():
+    """Populates prompt test data"""
+    prompts = [
+        {
+            "id": "1",
+            "prompt": (
+                "Find concepts in the document and assess whether the concept is "
+                "against or for the opinion express in the document"
+            ),
+            "is_default": True
+        },
+        {
+            "id": "2",
+            "prompt": (
+                "Identify concepts in the policy texts and assess if the text itself "
+                "is against or for the concepts"
+            ),
+            "is_default": False
+        },
+
+    ]
+    return prompts

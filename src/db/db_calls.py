@@ -284,7 +284,7 @@ async def get_default_prompt(database_url=DATABASE_URL):
     conn = await asyncpg.connect(database_url)
     try:
         return await conn.fetchrow(
-            "SELECT id, prompt FROM prompts WHERE is_default"
+            "SELECT id, prompt, is_default FROM prompts WHERE is_default"
         )
     finally:
         await conn.close()
