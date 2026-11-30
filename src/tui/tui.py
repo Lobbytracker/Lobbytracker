@@ -1,3 +1,5 @@
+import re
+
 from rich import box
 from rich.json import JSON
 from rich.table import Table
@@ -21,12 +23,13 @@ class Tui:  # pylint: disable=too-many-public-methods
             0: "Quit",
             1: "Etsi valitut konseptit tiedostosta",
             2: "Lisää uusi prompti",
-            3: "Aitta prompti",
-            4: "Vaihda tekoälymallia",
-            5: "Tulosta golden standard tiedostoille",
-            6: "Suorita batch-prosessointi",
-            7: "Laske F1-arvo halutulle ajolle",
-            8: "Vertaile ajojen F1-arvoja",
+            3: "Vaihda promptia",
+            4: "Aitta prompti",
+            5: "Vaihda tekoälymallia",
+            6: "Tulosta golden standard tiedostoille",
+            7: "Suorita batch-prosessointi",
+            8: "Laske F1-arvo halutulle ajolle",
+            9: "Vertaile ajojen F1-arvoja",
         }
 
         self.io.output(
@@ -403,3 +406,55 @@ class Tui:  # pylint: disable=too-many-public-methods
         self.io.output(
             f"{count} epäonnistunutta paria, automaattinen uudelleenajo {rerun}/{max_reruns}..."
         )
+
+    def print_prompts(self, prompts, start: int = 0):
+        """Prints a page of prompts."""
+        table = Table(
+            title=f"\nPromptit {start + 1}-{start + len(prompts)}:",
+            box=box.SIMPLE,
+            header_style="bold green",
+        )
+        table.add_column("ID", style="dim", justify="right")
+        table.add_column("Prompti")
+        table.add_column("Oletus", justify="center")
+
+        for prompt in prompts:
+            text = prompt["prompt"]
+            if len(text) > 80:
+                text = text[:77] + "..."
+            table.add_row(str(prompt["id"]), Text(text), "✓" if prompt["is_default"] else "")
+
+        self.io.output(table)
+
+    def ask_prompt_selection(self, prompts):
+        """Shows prompts. Returns (prompt_id, make_default), or None.
+        "2" -> (2, False)    "2d" or "2D" -> (2, True)
+        """
+        if not prompts:
+            self.io.output("Ei valittavia prompteja")
+            return None
+
+        valid_ids = {prompt["id"] for prompt in prompts}
+        prompt = "\nAnna promptin ID (lisää D asettaaksesi oletukseksi, esim. 2D)"
+        next_page_prompt = (
+            "\nAnna promptin ID (esim. 2 tai 2D oletukseksi) "
+            "tai kirjoita x nähdäksesi seuraavat 10 promptia: "
+        )
+        start = 0
+
+        while True:
+            selection, start = self.show_next_items(
+                prompts, self.print_prompts, prompt, next_page_prompt, start
+            )
+            # show_next_items already lowercases the input, so "2D" arrives as "2d"
+            match = re.fullmatch(r"(\d+)(d)?", selection)
+            if not match:
+                self.io.output("Väärä syöte. Anna ID, esim. 2 tai 2D.")
+                continue
+
+            prompt_id = int(match.group(1))
+            if prompt_id not in valid_ids:
+                self.io.output(f"Tuntematon ID: {prompt_id}")
+                continue
+
+            return prompt_id, match.group(2) is not None

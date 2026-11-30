@@ -298,3 +298,14 @@ async def set_default_prompt(prompt_id, database_url=DATABASE_URL):
             await conn.execute("UPDATE prompts SET is_default = TRUE WHERE id = $1", prompt_id)
     finally:
         await conn.close()
+
+async def get_prompt_by_id(prompt_id, database_url=DATABASE_URL):
+    """Retrieves prompt by ID from database."""
+    conn = await asyncpg.connect(database_url)
+    try:
+        rows = await conn.fetchrow(
+            """SELECT * FROM prompts WHERE id = $1""", prompt_id
+        )
+        return rows
+    finally:
+        await conn.close()

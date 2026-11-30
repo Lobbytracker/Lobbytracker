@@ -11,13 +11,15 @@ from error_handling import BackToMenu
 class App:
     """Coordinates the application's menu actions and services."""
 
-    def __init__(self, tui, documents, concepts, golden_standards, runs):
+    def __init__(self, tui, documents, concepts, golden_standards, runs, prompts):
         self.tui = tui
         self.documents = documents
         self.concepts = concepts
         self.golden_standards = golden_standards
         self.runs = runs
+        self.prompts = prompts
         self.selected_model = DEFAULT_MODEL
+        self.selected_prompt = None
 
     def print_instructions(self):
         """Displays the command menu."""
@@ -192,17 +194,36 @@ class App:
         else:
             self.tui.io.output(f"Ajolla {run_id} ei ole tuloksia.")
 
+    def select_prompt(self):
+        """Selects a prompt, and optionally makes it the default (e.g. '2D')."""
+        result = self.tui.ask_prompt_selection(self.prompts.all_prompts)
+        if result is None:
+            return
+        prompt_id, make_default = result
+
+        if make_default:
+            try:
+                self.prompts.set_default(prompt_id)
+            except ValueError:
+                self.tui.io.output("Promptia ei löytynyt.")
+                return
+            self.tui.io.output(f"Oletusprompti vaihdettu (id {prompt_id}).")
+
+        self.selected_prompt = self.prompts.select_prompt(prompt_id)
+        self.tui.io.output(f"Käytettävä prompti: {prompt_id}")
+
     def main(self):
         """Runs the application command loop."""
         commands = {
             1: self.search_from_file,
             2: self.add_prompt,
-            3: self.prompt_thing,
-            4: self.change_model,
-            5: self.print_golden_standard,
-            6: self.call_batch,
-            7: self.print_runs,
-            8: self.compare_runs,
+            3: self.select_prompt,
+            4: self.prompt_thing,
+            5: self.change_model,
+            6: self.print_golden_standard,
+            7: self.call_batch,
+            8: self.print_runs,
+            9: self.compare_runs,
         }
 
         while True:
