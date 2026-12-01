@@ -5,3 +5,4 @@ __pycache__/
 .git/
 *.log
 data-repo/
+litellm-gateway/

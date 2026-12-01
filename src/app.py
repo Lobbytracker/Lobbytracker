@@ -1,14 +1,21 @@
 import asyncio
-import asyncpg
 
-from db.db_calls import add_prompt
+import asyncpg
+import openai
+
 from ai.ai import LlmManager, get_available_models
 from ai.batch import BatchManager
-from config import DEFAULT_MODEL, MIN_PROMPT_LENGTH, DEFAULT_PROMPT
+from config import (
+    DEFAULT_MODEL,
+    DEFAULT_PROMPT,
+    DEFAULT_PROVIDER,
+    MIN_PROMPT_LENGTH,
+)
+from db.db_calls import add_prompt
 from error_handling import BackToMenu
 
 
-class App:
+class App:  # pylint: disable=too-many-instance-attributes
     """Coordinates the application's menu actions and services."""
 
     def __init__(self, tui, documents, concepts, golden_standards, runs, prompts):
@@ -18,6 +25,7 @@ class App:
         self.golden_standards = golden_standards
         self.runs = runs
         self.prompts = prompts
+        self.selected_provider = DEFAULT_PROVIDER
         self.selected_model = DEFAULT_MODEL
         self.selected_prompt = None
 
@@ -45,7 +53,11 @@ class App:
         selected_concepts = self.concepts.select_concepts(concept_ids)
         self.tui.print_cancel_hint()
         manager = LlmManager(
-            selected_documents[0], selected_concepts, model=self.selected_model, prompt=self.get_active_prompt(),
+            selected_documents[0],
+            selected_concepts,
+            model=self.selected_model,
+            prompt=self.get_active_prompt(),
+            provider=self.selected_provider,
         )
         run_id = manager.create_evaluation_run()
         completed_all = False
@@ -73,7 +85,13 @@ class App:
             0:2
         ]  # limit to first two concepts for testing
 
-        manager = LlmManager(documents, concepts, model=self.selected_model, prompt=self.get_active_prompt())
+        manager = LlmManager(
+            documents,
+            concepts,
+            model=self.selected_model,
+            prompt=self.get_active_prompt(),
+            provider=self.selected_provider,
+        )
         run_id = manager.create_evaluation_run()
         completed_all = False
 
@@ -118,31 +136,56 @@ class App:
 
     def change_model(self):
         """Lets the user choose and test an available AI model."""
+        self._select_model(self.selected_provider)
+
+    def change_provider(self):
+        """Lets the user choose a provider and a model for this session."""
+        providers = [DEFAULT_PROVIDER, "LiteLLM"]
+        self.tui.print_available_providers(providers, self.selected_provider)
         try:
-            models = get_available_models()
-        except (ConnectionError, TimeoutError, OSError) as error:
+            choice = int(self.tui.ask("Valitse palveluntarjoajan numero: "))
+            provider = providers[choice - 1]
+        except (ValueError, IndexError):
+            self.tui.io.output("Virheellinen valinta.")
+            return
+
+        self._select_model(provider)
+
+    def _select_model(self, provider):
+        """Lets the user choose and test a model from the given provider."""
+        try:
+            models = get_available_models(provider)
+        except (openai.APIError, ConnectionError, TimeoutError, OSError) as error:
             self.tui.io.output(f"Mallien hakeminen epäonnistui: {error}")
             return
 
         if not models:
-            self.tui.io.output("Aitta ei palauttanut yhtään mallia.")
+            self.tui.io.output("Valittu palveluntarjoaja ei palauttanut yhtään mallia.")
             return
 
-        if self.selected_model not in models:
+        selected_model = (
+            self.selected_model if provider == self.selected_provider else ""
+        )
+        if selected_model and selected_model not in models:
             self.tui.io.output(
-                f"Nykyinen malli ei ole Aittan katalogissa: {self.selected_model}"
+                f"Nykyistä mallia ei löydy valitun palveluntarjoajan luettelosta: "
+                f"{self.selected_model}"
             )
 
-        self.tui.print_available_models(models, self.selected_model)
+        self.tui.print_available_models(models, selected_model)
 
         try:
             choice = int(self.tui.ask("Valitse mallin numero: "))
-            connect = LlmManager(None, None, models[choice - 1]).create_connection()
+            model = models[choice - 1]
+            connect = LlmManager(
+                None, None, model, provider=provider
+            ).create_connection()
             if not connect:
                 self.tui.io.output("Valittuun malliin ei saatu yhteyttä.")
             else:
-                self.selected_model = models[choice - 1]
-                self.tui.io.output(f"Käytettävä malli: {self.selected_model}")
+                self.selected_provider = provider
+                self.selected_model = model
+                self.tui.io.output(f"Käytössä oleva malli: {self.selected_model}")
         except (ValueError, IndexError):
             self.tui.io.output("Virheellinen valinta.")
             return
@@ -191,6 +234,7 @@ class App:
             concepts,
             self.selected_model,
             self.get_active_prompt(),
+            self.selected_provider,
         )
         run_id, _, _ = batch_manager.batch_call()
         self.calculate_f1(run_id)
@@ -233,6 +277,7 @@ class App:
             7: self.call_batch,
             8: self.print_runs,
             9: self.compare_runs,
+            10: self.change_provider,
         }
 
         while True:

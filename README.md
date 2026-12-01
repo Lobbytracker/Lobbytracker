@@ -35,9 +35,12 @@ Then edit `.env`:
 | Variable | Description |
 |---|---|
 | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Database name and credentials |
-| `AITTA_API_KEY` | API key for the LLM service |
+| `AITTA_API_KEY` | API key for Aitta |
+| `LITELLM_BASE_URL` | LiteLLM OpenAI-compatible API URL (default: `http://localhost:4000/v1`) |
+| `LITELLM_DOCKER_BASE_URL` | LiteLLM URL used by the Docker container (default: `http://host.docker.internal:4000/v1`) |
+| `LITELLM_API_KEY` | LiteLLM API key, if authentication is enabled |
 
-Currenty the project utilizes CSC's private [Aitta](https://aitta.csc.fi/public) interface to access LLMs. Aitta provides the API key.
+The application uses CSC's [Aitta](https://aitta.csc.fi/public) interface by default. You only need `AITTA_API_KEY` when using Aitta. Choose command `10` in the menu to switch providers and select a model. For LiteLLM, configure its OpenAI-compatible API URL and key above. Use `LITELLM_BASE_URL=http://localhost:4000/v1` when running the app directly on the host. Docker uses `LITELLM_DOCKER_BASE_URL=http://host.docker.internal:4000/v1` to reach LiteLLM on the host or in a separate Compose project.
 
 **3.** Install ```make``` utility
 ```
@@ -62,6 +65,7 @@ make app
 
 - [Architecture](documentation/architecture/architecture.md): project structure, technologies, and database.
 - [User guide](documentation/user_guide.md): terminology, starting the application, menu commands, and interpreting results.
+- [Local Ollama and LiteLLM setup](documentation/local_llm_setup.md): run a local model through LiteLLM and Lobbytracker.
 
 ## Links
 [Backlog](https://github.com/orgs/Lobbytracker/projects/1)  

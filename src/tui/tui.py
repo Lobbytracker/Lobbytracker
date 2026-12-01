@@ -30,6 +30,7 @@ class Tui:  # pylint: disable=too-many-public-methods
             7: "Suorita batch-prosessointi",
             8: "Laske F1-arvo halutulle ajolle",
             9: "Vertaile ajojen F1-arvoja",
+            10: "Vaihda tekoälypalveluntarjoajaa",
         }
 
         self.io.output(
@@ -45,6 +46,26 @@ class Tui:  # pylint: disable=too-many-public-methods
 
         for key, val in instructions.items():
             table.add_row(str(key), Text(val))
+
+        self.io.output(table)
+
+    def print_available_providers(self, providers: list, selected_provider: str):
+        """Prints available AI providers in a table."""
+        table = Table(
+            title="\nSaatavilla olevat tekoälypalvelut:",
+            box=box.SIMPLE,
+            header_style="bold yellow",
+        )
+        table.add_column("Numero", style="dim", justify="right")
+        table.add_column("Palveluntarjoaja")
+
+        for index, provider in enumerate(providers, start=1):
+            label = (
+                provider + " (käytössä)"
+                if provider == selected_provider
+                else provider
+            )
+            table.add_row(str(index), Text(label))
 
         self.io.output(table)
 

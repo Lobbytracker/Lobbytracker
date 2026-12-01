@@ -10,16 +10,44 @@ from pydantic import BaseModel, ValidationError
 from config import (
     AITTA_URL,
     DEFAULT_MODEL,
+    DEFAULT_PROMPT,
+    DEFAULT_PROVIDER,
     MAX_API_CALL_ATTEMPTS,
     REQUEST_TIMEOUT_SECONDS,
-    DEFAULT_PROMPT,
 )
 from db.db_calls import create_evaluation_run, save_evaluation_run, save_output
 from tui.tui_io import TuiIO
 
 
-def get_available_models():
-    """Return model IDs from Aitta that support chat completion."""
+def create_client(provider):
+    """Create an OpenAI client for the selected provider."""
+    load_dotenv()
+
+    if provider == DEFAULT_PROVIDER:
+        base_url = f"{AITTA_URL}/openai/v1"
+        api_key = os.getenv("AITTA_API_KEY")
+    elif provider == "LiteLLM":
+        base_url = os.getenv("LITELLM_BASE_URL", "http://localhost:4000/v1")
+        api_key = os.getenv("LITELLM_API_KEY") or "no-key"
+    else:
+        raise ValueError(f"Unknown AI provider: {provider}")
+
+    return openai.OpenAI(
+        api_key=api_key,
+        base_url=base_url,
+        timeout=REQUEST_TIMEOUT_SECONDS,
+        max_retries=0,
+    )
+
+
+def get_available_models(provider=DEFAULT_PROVIDER):
+    """Return models available from the selected provider."""
+    if provider == "LiteLLM":
+        return [model.id for model in create_client(provider).models.list().data]
+
+    if provider != DEFAULT_PROVIDER:
+        raise ValueError(f"Unknown AI provider: {provider}")
+
     load_dotenv()
 
     headers = {}
@@ -57,33 +85,35 @@ class ConceptResult(BaseModel):
 class LlmManager:  # pylint: disable=too-many-instance-attributes
     """Call the language model and store concept analysis results."""
 
-    def __init__(self, documents, concepts, model=DEFAULT_MODEL, prompt=DEFAULT_PROMPT, io=TuiIO):
+    def __init__(
+        self,
+        documents,
+        concepts,
+        model=DEFAULT_MODEL,
+        prompt=DEFAULT_PROMPT,
+        io=TuiIO,
+        provider=DEFAULT_PROVIDER,
+    ):
         self.io = io
-        self.url = "https://aitta-api.csc.fi/openai/v1"
         self.model = model
         self.prompt = prompt
         self.documents = documents if documents else None
         self.concepts = concepts if concepts else None
         self.session_list = []
         self.failed_api_calls = []
-        self.client = self.create_client()
-
-    def create_client(self) -> openai.OpenAI:
-        """Create and return an OpenAI client configured for the Aitta API."""
-        load_dotenv()
-
-        key = os.getenv("AITTA_API_KEY")
-
-        return openai.OpenAI(
-            api_key=key,
-            base_url=self.url,
-            timeout=REQUEST_TIMEOUT_SECONDS,
-            max_retries=0,
-        )
+        self.provider = provider
+        self.client = create_client(provider)
 
     def create_connection(self):
         """Checks whether the selected model responds to a test request."""
         try:
+            connection_options = {}
+            if self.provider == "LiteLLM":
+                connection_options = {
+                    "max_tokens": 8,
+                    "reasoning_effort": "none",
+                }
+
             # instruction = "say hello"
             response = self.client.beta.chat.completions.parse(
                 model=self.model,
@@ -92,6 +122,7 @@ class LlmManager:  # pylint: disable=too-many-instance-attributes
                     {"role": "user", "content": "ping"},
                 ],
                 timeout=(60 * 2),
+                **connection_options,
             )
 
             result = response.choices[0].message.content

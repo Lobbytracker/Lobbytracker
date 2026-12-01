@@ -1,4 +1,4 @@
-from config import DEFAULT_MODEL, BATCH_MAX_RERUNS, DEFAULT_PROMPT
+from config import BATCH_MAX_RERUNS, DEFAULT_MODEL, DEFAULT_PROMPT, DEFAULT_PROVIDER
 
 from .ai import LlmManager
 
@@ -6,25 +6,42 @@ from .ai import LlmManager
 class BatchManager:  # pylint: disable=too-few-public-methods
     """Manages batch processing of documents and concepts using LlmManager."""
 
-    def __init__(self, tui, documents, concepts, model=DEFAULT_MODEL, prompt=DEFAULT_PROMPT):
+    def __init__(
+        self,
+        tui,
+        documents,
+        concepts,
+        model=DEFAULT_MODEL,
+        prompt=DEFAULT_PROMPT,
+        provider=DEFAULT_PROVIDER,
+    ):
         self.tui = tui
         self.documents = documents
         self.concepts = concepts
         self.model = model
         self.prompt = prompt
+        self.provider = provider
 
     def batch_call(self):
         """Runs the batch, then reruns failed pairs up to BATCH_MAX_RERUNS times."""
         batch_list = []
         failed_pairs = []  # list of (document_id, concept_id)
 
-        batch_run = LlmManager(None, self.concepts, self.model, prompt=self.prompt)
+        batch_run = LlmManager(
+            None, self.concepts, self.model, prompt=self.prompt, provider=self.provider
+        )
         run_id = batch_run.create_evaluation_run()
         completed_all = False
 
         try:
             for document in self.documents:
-                manager = LlmManager(document, self.concepts, self.model, prompt=self.prompt)
+                manager = LlmManager(
+                    document,
+                    self.concepts,
+                    self.model,
+                    prompt=self.prompt,
+                    provider=self.provider,
+                )
                 results, failures = manager.call_aitta(run_id, on_result=self.tui.print_output)
                 batch_list.extend(results)
                 failed_pairs.extend(failures)
@@ -59,7 +76,13 @@ class BatchManager:  # pylint: disable=too-few-public-methods
 
         results, still_failed = [], []
         for document_id, document_concepts in concepts_by_document.items():
-            manager = LlmManager(documents[document_id], document_concepts, self.model, prompt=self.prompt)
+            manager = LlmManager(
+                documents[document_id],
+                document_concepts,
+                self.model,
+                prompt=self.prompt,
+                provider=self.provider,
+            )
             new_results, failures = manager.call_aitta(
                 run_id, on_result=self.tui.print_output
             )

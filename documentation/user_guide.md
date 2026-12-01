@@ -10,10 +10,11 @@
 | Concept | A predefined argument to search for in a document. |
 | Golden standard | Human-coded reference annotations for comparison with model results. |
 | Aitta | The external service through which the application calls language models. |
+| LiteLLM | An optional OpenAI-compatible endpoint for accessing configured language models. |
 
 ## Before you start
 
-You need a running PostgreSQL database, imported data, and an Aitta API key. Start with the [installation instructions](../README.md#installing-the-application). The application currently has a terminal interface.
+You need a running PostgreSQL database, imported data, and either an Aitta API key or a configured LiteLLM endpoint. Start with the [installation instructions](../README.md#installing-the-application). The application currently has a terminal interface.
 
 From the project root, run:
 
@@ -25,18 +26,21 @@ You can also use `make app` if Make is installed.
 
 ## Menu commands
 
-Enter a command number at the main menu. Analysis commands use the model displayed above the menu. Use command `3` before starting an analysis if you want to change it.
+Enter a command number at the main menu. Analysis commands use the model displayed above the menu. Use command `10` to change provider and model, or command `5` to change the model.
 
 | Command | Action |
 | --- | --- |
 | `0` - Quit | Exit the terminal application. |
 | `1` - Etsi valitut konseptit tiedostosta | Analyse one selected document using selected concepts. |
-| `2` - Aitta prompti | Analyse the first loaded document using up to the first two concepts. |
-| `3` - Vaihda tekoälymallia | Change the language model for this session. |
-| `4` - Tulosta golden standard tiedostoille | View reference concepts for selected documents. |
-| `5` - Suorita batch-prosessointi | Run the limited batch analysis. |
-| `6` - F1 MVP | Calculate evaluation metrics using predefined test data. |
-| `7` - Encoding test | Display the encoding of predefined test data. |
+| `2` - Lisää uusi prompti | Add a prompt. |
+| `3` - Vaihda promptia | Select a prompt. |
+| `4` - Aitta prompti | Analyse the first loaded document using up to the first two concepts. |
+| `5` - Vaihda tekoälymallia | Change the model for the selected provider. |
+| `6` - Tulosta golden standard tiedostoille | View reference concepts for selected documents. |
+| `7` - Suorita batch-prosessointi | Run batch analysis. |
+| `8` - Laske F1-arvo halutulle ajolle | Calculate F1 for a selected run. |
+| `9` - Vertaile ajojen F1-arvoja | Compare evaluation runs. |
+| `10` - Vaihda tekoälypalveluntarjoajaa | Change provider and select a model for this session. |
 
 ## Interpreting results
 
