@@ -1,4 +1,4 @@
-.PHONY: start app stop status db tables logs init-db init-test-db reset-db
+.PHONY: start litellm app stop status db tables logs init-db init-test-db reset-db
 
 init-db:
 	PYTHONPATH=src uv run src/db/initialize_db.py
@@ -17,6 +17,10 @@ reset-db:
 
 start:
 	docker compose up -d --build
+
+litellm:
+	docker compose -f ./litellm-gateway/docker-compose.quickstart.yml up -d
+	curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 2 --retry-max-time 90 http://localhost:4000/health/readiness
 
 data:
 	uv run python scripts/import_documents.py

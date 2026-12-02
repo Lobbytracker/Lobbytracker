@@ -62,9 +62,8 @@ extra_hosts:
 Start LiteLLM and wait for its database readiness:
 
 ```bash
-docker compose -f docker-compose.quickstart.yml up -d
-until curl -fsS http://localhost:4000/health/readiness; do sleep 2; done
 cd ..
+make litellm
 ```
 
 Readiness should report `"db":"connected"`. Keep the gateway `.env` and its
@@ -113,8 +112,14 @@ Docker uses `LITELLM_DOCKER_BASE_URL`.
 
 ## 5. Run Lobbytracker in your local terminal
 
-Start the required database and backend services in Docker. These run as
-background infrastructure; they do not launch another interactive app.
+Start the LiteLLM gateway and database (including after a reboot):
+
+```bash
+make litellm
+```
+
+Start Lobbytracker's database and backend services. These run as background
+infrastructure; they do not launch another interactive app.
 
 ```bash
 make start
