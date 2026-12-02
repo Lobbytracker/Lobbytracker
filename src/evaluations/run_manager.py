@@ -45,7 +45,7 @@ class RunManager:
                 {
                     "id": run["id"],
                     "model": run["model"],
-                    "prompt": run["prompt"],
+                    "prompt": run["prompt"][:100] + "...",
                     "document_count": self.count_documents_in_run(run["id"]),
                     "concept_count": self.count_concepts_in_run(run["id"]),
                     "runtime": self.count_runtime_in_run(run["id"]),
@@ -104,10 +104,10 @@ class RunManager:
             new_run = [
                 run["model"],
                 f"{str(run["prompt"])[:20]}...",
-                run_info.calculate_f1_macro(),
-                run_info.calculate_f1_micro(),
-                run_info.calculate_precision(),
-                run_info.calculate_recall(),
+                round(run_info.calculate_f1_macro(), 4),
+                round(run_info.calculate_f1_micro(), 4),
+                round(run_info.calculate_precision(), 4),
+                round(run_info.calculate_recall(), 4),
                 run_info.calculate_true_positives(),
                 run_info.calculate_true_negatives(),
                 run_info.calculate_false_positives(),
