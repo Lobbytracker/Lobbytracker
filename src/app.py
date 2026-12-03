@@ -192,6 +192,9 @@ class App:  # pylint: disable=too-many-instance-attributes
         """Calls the BatchManager to process documents and concepts in batch mode."""
         documents = self.documents.all_documents
         document_ids = self.tui.ask_document_ids(documents, limit=None)
+        if document_ids is None:
+            return
+
         selected_documents = self.documents.get_by_ids(document_ids)
         concepts = self.concepts.all_concepts
         self.tui.print_cancel_hint()
@@ -260,10 +263,7 @@ class App:  # pylint: disable=too-many-instance-attributes
                 continue
             executable = commands[command]
             try:
-                if asyncio.iscoroutinefunction(executable):
-                    asyncio.run(executable())
-                else:
-                    executable()
+                executable()
             except BackToMenu as e:
                 self.tui.handle_error(e)
             except KeyboardInterrupt:
