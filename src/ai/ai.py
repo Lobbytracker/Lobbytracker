@@ -175,49 +175,25 @@ class LlmManager:  # pylint: disable=too-many-instance-attributes
 
     def call_aitta(self, run_id, on_result=None):
         """Analyzes each concept in the selected document and returns results and failures."""
-        document = self.documents["content"]
         document_id = self.documents["id"]
         for concept in self.concepts:
-            api_call_result = None
-            for attempt in range(MAX_API_CALL_ATTEMPTS):
-                print(
-                    f"[{datetime.now(ZoneInfo('Europe/Helsinki')):%H:%M}] "
-                    f"Processing concept {concept['id']} (attempt {attempt + 1})..."
-                )
-                try:
-                    api_call_result = self.api_call(concept, document)
-                    break
-                except (openai.APIError, ValidationError) as e:
-                    self.io.output(
-                        f"Concept {concept['id']} attempt {attempt + 1} failed: {e}"
-                    )
-            failed = api_call_result is None
-            result = {
-                "run_id": run_id,
-                "document_id": document_id,
-                "concept_id": concept["id"],
-                "concept": concept["concept"],
-                "status": "failed" if failed else "passed",
-                "present": None if failed else api_call_result.present,
-                "passage": (
-                    None if failed or not api_call_result.present
-                    else api_call_result.passage
-                ),
-                "agreement": None if failed else api_call_result.agreement,
-            }
-            self.output_to_db(result)  # saved for both passed and failed
+            result, failed = self.call_pair(
+                run_id, self.documents, concept, on_result=on_result
+            )
             if failed:
                 self.failed_api_calls.append((document_id, concept["id"]))
                 continue
             self.session_list.append(result)
-            if on_result is not None:
-                on_result(result)
         return self.session_list, self.failed_api_calls
 
     def call_pair(self, run_id, document_row, concept, on_result=None):
         """Runs one document/concept pair with attempts; saves and returns (result, failed)."""
         api_call_result = None
         for attempt in range(MAX_API_CALL_ATTEMPTS):
+            print(
+                f"[{datetime.now(ZoneInfo('Europe/Helsinki')):%H:%M}] "
+                f"Processing concept {concept['id']} (attempt {attempt + 1})..."
+            )
             try:
                 api_call_result = self.api_call(concept, document_row["content"])
                 break
@@ -235,12 +211,13 @@ class LlmManager:  # pylint: disable=too-many-instance-attributes
             "status": "failed" if failed else "passed",
             "present": None if failed else api_call_result.present,
             "passage": (
-                None if failed or not api_call_result.present
+                None
+                if failed or not api_call_result.present
                 else api_call_result.passage
             ),
             "agreement": None if failed else api_call_result.agreement,
         }
-        self.output_to_db(result)
+        self.output_to_db(result)  # saved for both passed and failed
         if not failed and on_result is not None:
             on_result(result)
         return result, failed
