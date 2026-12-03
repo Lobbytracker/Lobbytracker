@@ -1,6 +1,8 @@
 import asyncio
 import json
 import os
+from datetime import datetime
+from zoneinfo import ZoneInfo
 from urllib.request import Request, urlopen
 
 import openai
@@ -178,7 +180,10 @@ class LlmManager:  # pylint: disable=too-many-instance-attributes
         for concept in self.concepts:
             api_call_result = None
             for attempt in range(MAX_API_CALL_ATTEMPTS):
-                print(f"Processing concept {concept['id']} (attempt {attempt + 1})...")
+                print(
+                    f"[{datetime.now(ZoneInfo('Europe/Helsinki')):%H:%M}] "
+                    f"Processing concept {concept['id']} (attempt {attempt + 1})..."
+                )
                 try:
                     api_call_result = self.api_call(concept, document)
                     break
