@@ -75,39 +75,6 @@ class App:  # pylint: disable=too-many-instance-attributes
         self.calculate_f1(run_id)
         return results, failures
 
-    def prompt_thing(self):
-        """Runs a test analysis on the first document and two concepts."""
-        self.tui.print_cancel_hint()
-        documents = self.documents.all_documents[
-            0
-        ]  # limit to first document for testing
-        concepts = self.concepts.all_concepts[
-            0:2
-        ]  # limit to first two concepts for testing
-
-        manager = LlmManager(
-            documents,
-            concepts,
-            model=self.selected_model,
-            prompt=self.get_active_prompt(),
-            provider=self.selected_provider,
-        )
-        run_id = manager.create_evaluation_run()
-        completed_all = False
-
-        try:
-            results, failures = manager.call_aitta(
-                run_id, on_result=self.tui.print_output
-            )
-
-            completed_all = manager.completed_all()
-
-        finally:
-            manager.finish_evaluation_run(run_id, completed_all)
-
-        self.calculate_f1(run_id)
-        return results, failures
-
     def add_prompt(self):
         """Lets the user add a new prompt."""
         while True:
@@ -271,13 +238,12 @@ class App:  # pylint: disable=too-many-instance-attributes
             1: self.search_from_file,
             2: self.add_prompt,
             3: self.select_prompt,
-            4: self.prompt_thing,
-            5: self.change_model,
-            6: self.print_golden_standard,
-            7: self.call_batch,
-            8: self.print_runs,
-            9: self.compare_runs,
-            10: self.change_provider,
+            4: self.change_model,
+            5: self.print_golden_standard,
+            6: self.call_batch,
+            7: self.print_runs,
+            8: self.compare_runs,
+            9: self.change_provider,
         }
 
         while True:

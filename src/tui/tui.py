@@ -24,13 +24,12 @@ class Tui:  # pylint: disable=too-many-public-methods
             1: "Etsi valitut konseptit tiedostosta",
             2: "Lisää uusi prompti",
             3: "Vaihda promptia",
-            4: "Aitta prompti",
-            5: "Vaihda tekoälymallia",
-            6: "Tulosta golden standard tiedostoille",
-            7: "Suorita batch-prosessointi",
-            8: "Laske F1-arvo halutulle ajolle",
-            9: "Vertaile ajojen F1-arvoja",
-            10: "Vaihda tekoälypalveluntarjoajaa",
+            4: "Vaihda tekoälymallia",
+            5: "Tulosta golden standard tiedostoille",
+            6: "Suorita batch-prosessointi",
+            7: "Laske F1-arvo halutulle ajolle",
+            8: "Vertaile ajojen F1-arvoja",
+            9: "Vaihda tekoälypalveluntarjoajaa",
         }
 
         self.io.output(
