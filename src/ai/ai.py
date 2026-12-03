@@ -1,79 +1,19 @@
 import asyncio
-import json
-import os
 from datetime import datetime
 from zoneinfo import ZoneInfo
-from urllib.request import Request, urlopen
 
 import openai
-from dotenv import load_dotenv
 from pydantic import BaseModel, ValidationError
 
+from ai.provider import AIProvider
 from config import (
-    AITTA_URL,
     DEFAULT_MODEL,
     DEFAULT_PROMPT,
     DEFAULT_PROVIDER,
     MAX_API_CALL_ATTEMPTS,
-    REQUEST_TIMEOUT_SECONDS,
 )
 from db.db_calls import create_evaluation_run, save_evaluation_run, save_output
 from tui.tui_io import TuiIO
-
-
-def create_client(provider):
-    """Create an OpenAI client for the selected provider."""
-    load_dotenv()
-
-    if provider == DEFAULT_PROVIDER:
-        base_url = f"{AITTA_URL}/openai/v1"
-        api_key = os.getenv("AITTA_API_KEY")
-    elif provider == "LiteLLM":
-        base_url = os.getenv("LITELLM_BASE_URL", "http://localhost:4000/v1")
-        api_key = os.getenv("LITELLM_API_KEY") or "no-key"
-    else:
-        raise ValueError(f"Unknown AI provider: {provider}")
-
-    return openai.OpenAI(
-        api_key=api_key,
-        base_url=base_url,
-        timeout=REQUEST_TIMEOUT_SECONDS,
-        max_retries=0,
-    )
-
-
-def get_available_models(provider=DEFAULT_PROVIDER):
-    """Return models available from the selected provider."""
-    if provider == "LiteLLM":
-        return [model.id for model in create_client(provider).models.list().data]
-
-    if provider != DEFAULT_PROVIDER:
-        raise ValueError(f"Unknown AI provider: {provider}")
-
-    load_dotenv()
-
-    headers = {}
-    key = os.getenv("AITTA_API_KEY")
-    if key:
-        headers["Authorization"] = f"Bearer {key}"
-
-    request = Request(f"{AITTA_URL}/model", headers=headers)
-    with urlopen(request, timeout=10) as response:
-        payload = json.load(response)
-
-    model_ids = []
-    for item in payload.get("_links", {}).get("item", []):
-        details_request = Request(f"{AITTA_URL}{item['href']}", headers=headers)
-        try:
-            with urlopen(details_request, timeout=10) as response:
-                details = json.load(response)
-        except OSError:
-            continue
-
-        if "openai-chat-completion" in details.get("capabilities", []):
-            model_ids.append(item["name"])
-
-    return model_ids
 
 
 class ConceptResult(BaseModel):
@@ -103,35 +43,7 @@ class LlmManager:  # pylint: disable=too-many-instance-attributes
         self.concepts = concepts if concepts else None
         self.session_list = []
         self.failed_api_calls = []
-        self.provider = provider
-        self.client = create_client(provider)
-
-    def create_connection(self):
-        """Checks whether the selected model responds to a test request."""
-        try:
-            connection_options = {}
-            if self.provider == "LiteLLM":
-                connection_options = {
-                    "max_tokens": 8,
-                    "reasoning_effort": "none",
-                }
-
-            # instruction = "say hello"
-            response = self.client.beta.chat.completions.parse(
-                model=self.model,
-                messages=[
-                    {"role": "system", "content": "when i say ping, you say pong"},
-                    {"role": "user", "content": "ping"},
-                ],
-                timeout=(60 * 2),
-                **connection_options,
-            )
-
-            result = response.choices[0].message.content
-            return bool(result)
-        except openai.APIError as error:
-            self.io.output(f"Connection failed ({type(error).__name__}): {error}")
-            return False
+        self.client = AIProvider(provider).client
 
     def build_system_prompt(self, concept=None):
         """Returns prompt body for eval run and prompt+concept for system message"""

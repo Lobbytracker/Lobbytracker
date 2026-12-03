@@ -1,6 +1,6 @@
 from unittest.mock import Mock, patch
 
-from ai.ai import LlmManager, create_client, get_available_models
+from ai.provider import AIProvider, create_client
 from app import App
 from config import DEFAULT_PROVIDER
 from tui.tui import Tui
@@ -26,7 +26,7 @@ def test_main_menu_displays_model_without_provider():
 
 def test_litellm_client_uses_configured_endpoint_and_key():
     with (
-        patch("ai.ai.load_dotenv"),
+        patch("ai.provider.load_dotenv"),
         patch.dict(
             "os.environ",
             {
@@ -35,7 +35,7 @@ def test_litellm_client_uses_configured_endpoint_and_key():
             },
             clear=True,
         ),
-        patch("ai.ai.openai.OpenAI") as openai_client,
+        patch("ai.provider.openai.OpenAI") as openai_client,
     ):
         create_client("LiteLLM")
 
@@ -50,8 +50,8 @@ def test_litellm_models_are_read_from_openai_compatible_api():
         Mock(id="hosted-model"),
     ]
 
-    with patch("ai.ai.create_client", return_value=client):
-        models = get_available_models("LiteLLM")
+    with patch("ai.provider.create_client", return_value=client):
+        models = AIProvider("LiteLLM").get_available_models()
 
     assert models == ["local-model", "hosted-model"]
     client.models.list.assert_called_once_with()
@@ -63,10 +63,9 @@ def test_litellm_connection_check_disables_reasoning_and_limits_tokens():
         choices=[Mock(message=Mock(content="pong"))]
     )
 
-    with patch("ai.ai.create_client", return_value=client):
-        manager = LlmManager(None, None, "local-model", provider="LiteLLM")
-
-    assert manager.create_connection()
+    with patch("ai.provider.create_client", return_value=client):
+        ai_provider = AIProvider("LiteLLM")
+        assert ai_provider.check_connection("local-model")
     call = client.beta.chat.completions.parse.call_args
     assert call.kwargs["max_tokens"] == 8
     assert call.kwargs["reasoning_effort"] == "none"
@@ -77,13 +76,12 @@ def test_changing_provider_selects_and_tests_its_model():
     tui.ask.side_effect = ["2", "1"]
     app = App(tui, None, None, None, None, None)
 
-    with (
-        patch("app.get_available_models", return_value=["litellm-model"]),
-        patch("app.LlmManager") as manager,
-    ):
-        manager.return_value.create_connection.return_value = True
+    with (patch("app.AIProvider") as ai_provider,):
+        ai_provider.return_value.get_available_models.return_value = ["litellm-model"]
+        ai_provider.return_value.check_connection.return_value = True
         app.change_provider()
 
     assert app.selected_provider == "LiteLLM"
     assert app.selected_model == "litellm-model"
-    manager.assert_called_once_with(None, None, "litellm-model", provider="LiteLLM")
+    ai_provider.assert_called_once_with("LiteLLM")
+    ai_provider.return_value.check_connection.assert_called_once_with("litellm-model")

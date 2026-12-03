@@ -3,8 +3,9 @@ import asyncio
 import asyncpg
 import openai
 
-from ai.ai import LlmManager, get_available_models
+from ai.ai import LlmManager
 from ai.batch import BatchManager
+from ai.provider import AIProvider
 from config import (
     DEFAULT_MODEL,
     DEFAULT_PROMPT,
@@ -121,7 +122,8 @@ class App:  # pylint: disable=too-many-instance-attributes
     def _select_model(self, provider):
         """Lets the user choose and test a model from the given provider."""
         try:
-            models = get_available_models(provider)
+            ai_provider = AIProvider(provider)
+            models = ai_provider.get_available_models()
         except (openai.APIError, ConnectionError, TimeoutError, OSError) as error:
             self.tui.io.output(f"Mallien hakeminen epäonnistui: {error}")
             return
@@ -144,9 +146,13 @@ class App:  # pylint: disable=too-many-instance-attributes
         try:
             choice = int(self.tui.ask("Valitse mallin numero: "))
             model = models[choice - 1]
-            connect = LlmManager(
-                None, None, model, provider=provider
-            ).create_connection()
+            try:
+                connect = ai_provider.check_connection(model)
+            except openai.APIError as error:
+                self.tui.io.output(
+                    f"Connection failed ({type(error).__name__}): {error}"
+                )
+                connect = False
             if not connect:
                 self.tui.io.output("Valittuun malliin ei saatu yhteyttä.")
             else:
