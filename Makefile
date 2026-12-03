@@ -18,6 +18,9 @@ reset-db:
 start:
 	docker compose up -d --build
 
+litellm-keys:
+	uv run python scripts/generate_litellm_keys.py
+
 litellm:
 	docker compose -f ./litellm-gateway/docker-compose.quickstart.yml up -d
 	curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 2 --retry-max-time 90 http://localhost:4000/health/readiness

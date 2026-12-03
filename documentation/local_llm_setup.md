@@ -1,6 +1,6 @@
 # Local Ollama models through LiteLLM
 
-This setup runs Ollama and its models on your Linux machine, LiteLLM and its
+This setup runs Ollama and its models on your machine, LiteLLM and its
 database in Docker, and the Lobbytracker terminal app locally in your terminal.
 Inference uses your local hardware and does not require a paid provider API.
 
@@ -26,27 +26,12 @@ Keep Ollama running while using Lobbytracker. It listens on port `11434`.
 ## 2. Configure and start the LiteLLM gateway
 
 The repository includes LiteLLM's quickstart Compose file in
-`litellm-gateway`. From the repository root, create a separate gateway `.env`.
-These secrets are for LiteLLM; do not copy them into the Lobbytracker `.env`.
+`litellm-gateway`. From the repository root, generate a separate gateway
+`.env`. These secrets are for LiteLLM; do not copy them into the Lobbytracker
+`.env`.
 
 ```bash
-set -e
-cd litellm-gateway
-if [[ -e .env ]]; then
-    echo "Gateway .env already exists; keep its keys." >&2
-    exit 1
-fi
-command -v openssl >/dev/null || {
-    echo "Install OpenSSL before continuing." >&2
-    exit 1
-}
-
-umask 077
-master_key="sk-$(openssl rand -hex 32)"
-salt_key="sk-$(openssl rand -hex 32)"
-postgres_password="$(openssl rand -hex 24)"
-printf 'LITELLM_MASTER_KEY=%s\nLITELLM_SALT_KEY=%s\nPOSTGRES_PASSWORD=%s\n' \
-    "$master_key" "$salt_key" "$postgres_password" > .env
+make litellm-keys
 ```
 
 Linux containers need an explicit host-gateway mapping to reach Ollama and
@@ -91,13 +76,6 @@ gateway master key as the Lobbytracker key.
 
 ## 4. Configure Lobbytracker
 
-From the repository root, copy the template if you do not already have a
-`.env`:
-
-```bash
-if [[ ! -e .env ]]; then cp .env.example .env; fi
-```
-
 In the repository-root `.env`, set the LiteLLM values:
 
 ```dotenv
@@ -118,27 +96,8 @@ Start the LiteLLM gateway and database (including after a reboot):
 make litellm
 ```
 
-Start Lobbytracker's database and backend services. These run as background
-infrastructure; they do not launch another interactive app.
-
-```bash
-make start
-```
-
-Import project data if you have not already done so:
-
-```bash
-make data
-```
-
-Run Lobbytracker's existing terminal app locally:
-
-```bash
-make app
-```
-
-In the menu, select **10** to change the provider, then **2** for LiteLLM and
-choose `qwen3:8b`. The app uses `LITELLM_BASE_URL` from `.env`.
+In the menu, select **9** to change the provider, then **2** for LiteLLM and
+choose `qwen3:8b` or any other model you have downloaded and configured. The app uses `LITELLM_BASE_URL` from `.env`.
 
 ## Stop the services
 
