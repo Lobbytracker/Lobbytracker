@@ -23,7 +23,7 @@ litellm-keys:
 
 litellm:
 	docker compose -f ./litellm-gateway/docker-compose.quickstart.yml up -d
-	curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 2 --retry-max-time 90 http://localhost:4000/health/readiness
+	curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 2 --retry-max-time 90 http://localhost:4000/health/readiness
 
 data:
 	uv run python scripts/import_documents.py

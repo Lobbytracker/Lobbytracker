@@ -36,17 +36,29 @@ class App:  # pylint: disable=too-many-instance-attributes
         """Displays the command menu."""
         self.tui.print_instructions(self.selected_model)
 
-    def search_from_file(self):
-        """Search selected documents using selected concepts."""
-        document_ids = self.tui.ask_document_ids(self.documents.all_documents, limit=1)
+    def _get_selected_documents(self, limit: int | None = None) -> list[dict] | None:
+        """Ask for document IDs and return their matching records."""
+        document_ids = self.tui.ask_document_ids(
+            self.documents.all_documents, limit=limit
+        )
         if document_ids is None:
             return None
+        return self.documents.get_by_ids(document_ids)
 
-        selected_documents = self.documents.get_by_ids(document_ids)
+    def _get_selected_run_ids(self) -> list[int] | None:
+        """Load run previews and ask which runs to use."""
+        runs = self.runs.get_preview_info()
+        return self.tui.ask_run_ids(runs)
+
+    def search_from_file(self) -> None:
+        """Search selected documents using selected concepts."""
+        selected_documents = self._get_selected_documents(limit=1)
+        if selected_documents is None:
+            return
         concept_ids = self.tui.ask_concept_ids(self.concepts.all_concepts)
 
         if concept_ids is None:
-            return None
+            return
 
         selected_concepts = self.concepts.select_concepts(concept_ids)
         self.tui.print_cancel_hint()
@@ -61,17 +73,13 @@ class App:  # pylint: disable=too-many-instance-attributes
         completed_all = False
 
         try:
-            results, failures = manager.call_aitta(
-                run_id, on_result=self.tui.print_output
-            )
-
+            manager.call_aitta(run_id, on_result=self.tui.print_output)
             completed_all = manager.completed_all()
 
         finally:
             manager.finish_evaluation_run(run_id, completed_all)
 
         self.calculate_f1(run_id)
-        return results, failures
 
     def add_prompt(self):
         """Lets the user add a new prompt."""
@@ -174,30 +182,26 @@ class App:  # pylint: disable=too-many-instance-attributes
 
         self.tui.print_golden_standard(golden_standards)
 
-    def print_runs(self):
+    def print_runs(self) -> None:
         """Displays evaluation runs."""
-        runs = self.runs.get_preview_info()
-        run_ids = self.tui.ask_run_ids(runs)
+        run_ids = self._get_selected_run_ids()
         if run_ids is not None:
             for run_id in run_ids:
                 self.calculate_f1(run_id)
 
-    def compare_runs(self):
+    def compare_runs(self) -> None:
         """Displays the evaluation run summaries."""
-        runs = self.runs.get_preview_info()
-        run_ids = self.tui.ask_run_ids(runs)
+        run_ids = self._get_selected_run_ids()
         if run_ids is not None:
             summary_info = self.runs.get_summary_info(run_ids)
             self.tui.print_run_summary(summary_info)
 
-    def call_batch(self):
+    def call_batch(self) -> None:
         """Calls the BatchManager to process documents and concepts in batch mode."""
-        documents = self.documents.all_documents
-        document_ids = self.tui.ask_document_ids(documents, limit=None)
-        if document_ids is None:
+        selected_documents = self._get_selected_documents()
+        if selected_documents is None:
             return
 
-        selected_documents = self.documents.get_by_ids(document_ids)
         concepts = self.concepts.all_concepts
         self.tui.print_cancel_hint()
         batch_manager = BatchManager(

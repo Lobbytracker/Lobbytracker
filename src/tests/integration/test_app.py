@@ -118,6 +118,7 @@ def test_print_runs_passes_integer_ids_to_f1_calculation():
 
     app.print_runs()
 
+    tui.ask_run_ids.assert_called_once_with(runs.get_preview_info.return_value)
     app.calculate_f1.assert_has_calls([call(1), call(2)])
 
 
@@ -137,6 +138,7 @@ def test_compare_runs_passes_integer_ids_to_summary():
 
     app.compare_runs()
 
+    tui.ask_run_ids.assert_called_once_with(runs.get_preview_info.return_value)
     runs.get_summary_info.assert_called_once_with([1, 2])
 
 
@@ -156,3 +158,20 @@ def test_add_prompt_delegates_persistence_and_handles_duplicates():
         call("Tämä prompti on jo olemassa."),
         call("Prompti lisätty (id 42)."),
     ]
+
+
+def test_search_from_file_does_not_return_unused_results():
+    app = App(Mock(), Mock(), Mock(), None, None, Mock())
+    app._get_selected_documents = Mock(return_value=[{}])
+    app.tui.ask_concept_ids.return_value = [1]
+    app.concepts.select_concepts.return_value = [{}]
+    app.get_active_prompt = Mock(return_value="test prompt")
+    app.calculate_f1 = Mock()
+    manager = Mock()
+    manager.create_evaluation_run.return_value = 1
+    manager.completed_all.return_value = True
+
+    with patch("app.LlmManager", return_value=manager):
+        result = app.search_from_file()
+
+    assert result is None
