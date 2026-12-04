@@ -1,12 +1,14 @@
 import re
 
-from rich import box
-from rich.json import JSON
-from rich.table import Table
-from rich.text import Text
-
 from config import BACK_TO_MENU_COMMANDS
 from error_handling import BackToMenu
+from tui.theme import (
+    add_id_column,
+    create_table,
+    format_json,
+    highlighted_text,
+    styled_text,
+)
 from tui.tui_io import TuiIO
 
 
@@ -32,38 +34,36 @@ class Tui:  # pylint: disable=too-many-public-methods
         }
 
         self.io.output(
-            f"\nNykyinen tekoälymalli: [bold green]{selected_model}[/bold green]\n",
-            markup=True,
+            highlighted_text(
+                "\nNykyinen tekoälymalli: ",
+                selected_model,
+                "\n",
+            )
         )
 
-        table = Table(
-            title="Lobbytracker", show_header=True, header_style="bold magenta"
+        table = create_table(
+            "Lobbytracker",
+            simple_box=False,
         )
-        table.add_column("Komento", style="dim", justify="right")
+        add_id_column(table, "Komento")
         table.add_column("Toiminto")
 
         for key, val in instructions.items():
-            table.add_row(str(key), Text(val))
+            table.add_row(str(key), val)
 
         self.io.output(table)
 
     def print_available_providers(self, providers: list, selected_provider: str):
         """Prints available AI providers in a table."""
-        table = Table(
-            title="\nSaatavilla olevat tekoälypalvelut:",
-            box=box.SIMPLE,
-            header_style="bold yellow",
-        )
-        table.add_column("Numero", style="dim", justify="right")
+        table = create_table("\nSaatavilla olevat tekoälypalvelut:")
+        add_id_column(table, "Numero")
         table.add_column("Palveluntarjoaja")
 
         for index, provider in enumerate(providers, start=1):
             label = (
-                provider + " (käytössä)"
-                if provider == selected_provider
-                else provider
+                provider + " (käytössä)" if provider == selected_provider else provider
             )
-            table.add_row(str(index), Text(label))
+            table.add_row(str(index), label)
 
         self.io.output(table)
 
@@ -87,17 +87,21 @@ class Tui:  # pylint: disable=too-many-public-methods
     def print_cancel_hint(self):
         """Print instruction for cancellation"""
         self.io.output(
-            "To cancel, press [bold green]Ctrl+C, (on Windows, Ctrl+Break)[/bold green]",
-            markup=True,
-            style="dim",
+            highlighted_text(
+                "To cancel, press ",
+                "Ctrl+C, (on Windows, Ctrl+Break)",
+                surrounding_style="muted",
+            )
         )
 
     def print_go_back_hint(self):
         """Print instruction for going back to menu."""
         self.io.output(
-            "To get back to menu, press [bold green]b[/bold green]",
-            markup=True,
-            style="dim",
+            highlighted_text(
+                "To get back to menu, press ",
+                "b",
+                surrounding_style="muted",
+            )
         )
 
     def format_document_name(self, filename: str):
@@ -110,12 +114,8 @@ class Tui:  # pylint: disable=too-many-public-methods
 
     def print_documents(self, documents, start: int = 0):
         """Prints the 10 first documents"""
-        table = Table(
-            title=f"\nDokumentit {start + 1}-{start + len(documents)}:",
-            box=box.SIMPLE,
-            header_style="bold cyan",
-        )
-        table.add_column("Dokumentin ID", style="dim", justify="right")
+        table = create_table(f"\nDokumentit {start + 1}-{start + len(documents)}:")
+        add_id_column(table, "Dokumentin ID")
         table.add_column("Nimi")
 
         for document in documents:
@@ -126,8 +126,8 @@ class Tui:  # pylint: disable=too-many-public-methods
 
     def print_concepts(self, concepts):
         """Prints all concepts"""
-        table = Table(title="\nKonseptit:", box=box.SIMPLE, header_style="bold blue")
-        table.add_column("Konseptin ID", style="dim", justify="right")
+        table = create_table("\nKonseptit:")
+        add_id_column(table, "Konseptin ID")
         table.add_column("Konsepti")
 
         for concept in concepts:
@@ -139,20 +139,17 @@ class Tui:  # pylint: disable=too-many-public-methods
         """Prints golden standards for given files
         TODO: virheenhallinta
         """
-        table = Table(
-            title="\nTiedostojen Golden Standard:",
-            box=box.SIMPLE,
-            header_style="bold blue",
-        )
-        table.add_column("Konseptin ID", style="dim", justify="right")
+        table = create_table("\nTiedostojen Golden Standard:")
+        add_id_column(table, "Konseptin ID")
         table.add_column("Konsepti")
 
         for document in standards:
             table.add_section()
             table.add_row(
                 "",
-                Text(
-                    (f"Document ID: {document[0]['document_id']!s}"), style="bold cyan"
+                styled_text(
+                    (f"Document ID: {document[0]['document_id']!s}"),
+                    "table.document_id",
                 ),
             )
             table.add_section()
@@ -164,32 +161,24 @@ class Tui:  # pylint: disable=too-many-public-methods
 
     def print_available_models(self, models: list, selected_model: str):
         """Prints the available models in a table."""
-        table = Table(
-            title="\nSaatavilla olevat mallit:",
-            box=box.SIMPLE,
-            header_style="bold yellow",
-        )
-        table.add_column("Mallin ID", style="dim", justify="right")
+        table = create_table("\nSaatavilla olevat mallit:")
+        add_id_column(table, "Mallin ID")
         table.add_column("Mallin nimi")
 
         for index, model in enumerate(models, start=1):
             if model == selected_model:
                 table.add_row(
-                    str(index), Text(model + " (käytössä)", style="bold green")
+                    str(index), styled_text(model + " (käytössä)", "table.selected")
                 )
             else:
-                table.add_row(str(index), Text(model))
+                table.add_row(str(index), model)
 
         self.io.output(table)
 
     def print_runs(self, runs: list, start: int = 0):
         """Prints runs"""
-        table = Table(
-            title=f"\nAikaisemmat ajot {start + 1}-{start + len(runs)}:",
-            box=box.SIMPLE,
-            header_style="bold magenta",
-        )
-        table.add_column("ID", style="dim", justify="right")
+        table = create_table(f"\nAikaisemmat ajot {start + 1}-{start + len(runs)}:")
+        add_id_column(table, "ID")
         table.add_column("Malli")
         table.add_column("Prompti")
         table.add_column("Dokumenttien määrä", justify="right")
@@ -359,9 +348,7 @@ class Tui:  # pylint: disable=too-many-public-methods
 
     def print_output(self, output):
         """Print output as formatted JSON."""
-        self.io.output(
-            JSON.from_data(output, indent=2, ensure_ascii=False, highlight=True)
-        )
+        self.io.output(format_json(output))
 
     def print_f1_score(self, run_id, metrics):
         """Prints the calculated F1 metrics for an evaluation run."""
@@ -410,11 +397,7 @@ class Tui:  # pylint: disable=too-many-public-methods
                 new_row.append(str(val[i]))
             rows.append(new_row)
 
-        table = Table(
-            title="\nTiedot valituista ajoista:",
-            box=box.SIMPLE,
-            header_style="bold blue",
-        )
+        table = create_table("\nTiedot valituista ajoista:")
         for col in cols:
             table.add_column(col)
         for row in rows:
@@ -429,12 +412,8 @@ class Tui:  # pylint: disable=too-many-public-methods
 
     def print_prompts(self, prompts, start: int = 0):
         """Prints a page of prompts."""
-        table = Table(
-            title=f"\nPromptit {start + 1}-{start + len(prompts)}:",
-            box=box.SIMPLE,
-            header_style="bold green",
-        )
-        table.add_column("ID", style="dim", justify="right")
+        table = create_table(f"\nPromptit {start + 1}-{start + len(prompts)}:")
+        add_id_column(table, "ID")
         table.add_column("Prompti")
         table.add_column("Oletus", justify="center")
 
@@ -442,7 +421,7 @@ class Tui:  # pylint: disable=too-many-public-methods
             text = prompt["prompt"]
             if len(text) > 80:
                 text = text[:77] + "..."
-            table.add_row(str(prompt["id"]), Text(text), "✓" if prompt["is_default"] else "")
+            table.add_row(str(prompt["id"]), text, "✓" if prompt["is_default"] else "")
 
         self.io.output(table)
 

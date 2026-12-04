@@ -1,6 +1,8 @@
 from rich.console import Console
 
-console = Console()
+from tui.theme import TUI_THEME
+
+console = Console(theme=TUI_THEME)
 
 
 class TuiIO:

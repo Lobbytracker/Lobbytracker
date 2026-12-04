@@ -3,6 +3,7 @@ from unittest.mock import patch
 
 from rich.console import Console
 
+from tui.theme import TUI_THEME
 from tui.tui import Tui
 
 
@@ -10,7 +11,7 @@ class IoStub:
     def __init__(self):
         self.inputs = []
         self.outputs = []
-        self.console = Console()
+        self.console = Console(theme=TUI_THEME)
 
     def input(self, text):
         self.inputs.append(text)
@@ -25,7 +26,7 @@ class TestTui(unittest.TestCase):
     def setUp(self):
         self.io = IoStub()
         self.tui = Tui(io=self.io)
-        self.console = Console()
+        self.console = Console(theme=TUI_THEME)
 
     def test_format_document_name(self):
         name = "testname.txt"
