@@ -1,4 +1,4 @@
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from app import App
 from evaluations.run_manager import RunManager
@@ -7,7 +7,14 @@ from tui.tui import Tui
 
 def print_selected_runs(selection):
     tui = Tui()
-    app = App(tui=tui, documents=None, concepts=None, golden_standards=None, runs=RunManager(), prompts=None)
+    app = App(
+        tui=tui,
+        documents=None,
+        concepts=None,
+        golden_standards=None,
+        runs=RunManager(),
+        prompts=None,
+    )
     with patch.object(tui.io, "input", side_effect=[selection]):
         app.print_runs()
 
@@ -30,3 +37,61 @@ def test_failed_and_empty_runs_do_not_prevent_scoring_the_next_run(capsys):
     assert "Ajolla 4 ei ole tuloksia." in messages
     assert "F1 score (" not in messages
     assert "F1 score (micro): 1.0" in scores.splitlines()
+
+
+def test_calculate_f1_passes_metrics_to_tui():  # vibecoded test
+    tui = Mock()
+    runs = Mock()
+    metrics = {"f1_micro": 1.0}
+    runs.get_f1_info.return_value = metrics
+    app = App(
+        tui=tui,
+        documents=None,
+        concepts=None,
+        golden_standards=None,
+        runs=runs,
+        prompts=None,
+    )
+
+    with patch("app.asyncio.run", return_value=True):
+        app.calculate_f1(42)
+
+    tui.print_f1_score.assert_called_once_with(42, metrics)
+
+
+def test_calculate_f1_reports_run_without_output():  # vibecoded test
+    tui = Mock()
+    runs = Mock()
+    app = App(
+        tui=tui,
+        documents=None,
+        concepts=None,
+        golden_standards=None,
+        runs=runs,
+        prompts=None,
+    )
+
+    with patch("app.asyncio.run", return_value=False):
+        app.calculate_f1(42)
+
+    tui.print_run_has_no_output.assert_called_once_with(42)
+    runs.get_f1_info.assert_not_called()
+
+
+def test_calculate_f1_reports_no_successful_results():  # vibecoded test
+    tui = Mock()
+    runs = Mock()
+    runs.get_f1_info.return_value = None
+    app = App(
+        tui=tui,
+        documents=None,
+        concepts=None,
+        golden_standards=None,
+        runs=runs,
+        prompts=None,
+    )
+
+    with patch("app.asyncio.run", return_value=True):
+        app.calculate_f1(42)
+
+    tui.print_f1_unavailable.assert_called_once_with(42)

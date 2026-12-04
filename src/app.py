@@ -218,10 +218,15 @@ class App:  # pylint: disable=too-many-instance-attributes
     def calculate_f1(self, run_id=None):
         """Calculates the F1 score for the given evaluation run."""
         run_output = asyncio.run(self.runs.run_has_output(run_id))
-        if run_output:
-            self.tui.calculate_f1_score(run_id)
-        else:
-            self.tui.io.output(f"Ajolla {run_id} ei ole tuloksia.")
+        if not run_output:
+            self.tui.print_run_has_no_output(run_id)
+            return
+
+        metrics = self.runs.get_f1_info(run_id)
+        if metrics is None:
+            self.tui.print_f1_unavailable(run_id)
+            return
+        self.tui.print_f1_score(run_id, metrics)
 
     def select_prompt(self):
         """Selects a prompt, and optionally makes it the default (e.g. '2D')."""

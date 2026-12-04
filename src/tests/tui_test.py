@@ -1,9 +1,9 @@
 import unittest
 from unittest.mock import patch
-from tui.tui import Tui
-from rich.table import Table
-from rich.text import Text
+
 from rich.console import Console
+
+from tui.tui import Tui
 
 
 class IoStub:
@@ -58,3 +58,23 @@ class TestTui(unittest.TestCase):
         self.assertEqual(1, len(self.io.outputs))
         output = " ".join(self.io.outputs[0].split())
         self.assertIn("(tiedosto ID, konsepti ID): [(1, 2), (3, 4)]", output)
+
+    def test_print_f1_score_formats_supplied_metrics(self):  # vibecoded test
+        metrics = {
+            "true_positives": 2,
+            "false_positives": 1,
+            "true_negatives": 3,
+            "false_negatives": 0,
+            "f1_micro": 0.8,
+            "f1_macro": 0.75,
+            "precision": 2 / 3,
+            "recall": 1.0,
+        }
+
+        self.tui.print_f1_score(42, metrics)
+
+        output = "".join(self.io.outputs)
+        self.assertIn("Ajon 42 F1-arvot:", output)
+        self.assertIn("True Positives: 2", output)
+        self.assertIn("F1 score (micro): 0.8", output)
+        self.assertIn("Precision: 0.6666666666666666", output)

@@ -53,6 +53,13 @@ class RunManager:
             )
         return runs
 
+    def get_f1_info(self, run_id):
+        """Returns calculated F1 metrics, or None when no successful results exist."""
+        run_info = F1Calculator(run_id)
+        if not run_info.llm_output:
+            return None
+        return self._calculate_f1_metrics(run_info)
+
     def count_documents_in_run(self, run_id):
         """Counts the number of documents in a given evaluation run."""
         return asyncio.run(db.count_documents_in_run(run_id))
@@ -60,6 +67,55 @@ class RunManager:
     def count_concepts_in_run(self, run_id):
         """Counts the number of concepts in a given evaluation run."""
         return asyncio.run(db.count_concepts_in_run(run_id))
+
+    @staticmethod
+    def _calculate_f1_metrics(run_info):
+        """Returns the F1 and confusion-matrix metrics for a calculator."""
+        return {
+            "true_positives": run_info.calculate_true_positives(),
+            "false_positives": run_info.calculate_false_positives(),
+            "true_negatives": run_info.calculate_true_negatives(),
+            "false_negatives": run_info.calculate_false_negatives(),
+            "f1_micro": run_info.calculate_f1_micro(),
+            "f1_macro": run_info.calculate_f1_macro(),
+            "precision": run_info.calculate_precision(),
+            "recall": run_info.calculate_recall(),
+        }
+
+    def get_summary_info(self, run_ids: str):
+        """Returns the summary info for the given runs."""
+        runs = self.get_by_ids(run_ids)
+        summary = {}
+        summary["ids"] = [
+            "model",
+            "prompt",
+            "F1 (macro)",
+            "F1 (micro)",
+            "precision",
+            "recall",
+            "tp",
+            "tn",
+            "fp",
+            "fn",
+        ]
+        for run in runs:
+            run_info = F1Calculator(run["id"])
+            metrics = self._calculate_f1_metrics(run_info)
+            new_run = [
+                run["model"],
+                f"{str(run["prompt"])[:20]}...",
+                round(metrics["f1_macro"], 4),
+                round(metrics["f1_micro"], 4),
+                round(metrics["precision"], 4),
+                round(metrics["recall"], 4),
+                metrics["true_positives"],
+                metrics["true_negatives"],
+                metrics["false_positives"],
+                metrics["false_negatives"],
+            ]
+            summary[f"{run["id"]}"] = new_run
+
+        return summary
 
     def count_runtime_in_run(self, run_id):
         """Counts the runtime of a given evaluation run."""
@@ -81,38 +137,3 @@ class RunManager:
         if minutes:
             return f"{minutes}m {seconds}s"
         return f"{seconds}s"
-
-
-    def get_summary_info(self, run_ids: str):
-        """Returns the summary info for the given runs."""
-        runs = self.get_by_ids(run_ids)
-        summary = {}
-        summary["ids"] = [
-            "model",
-            "prompt",
-            "F1 (macro)",
-            "F1 (micro)",
-            "precision",
-            "recall",
-            "tp",
-            "tn",
-            "fp",
-            "fn"
-        ]
-        for run in runs:
-            run_info = F1Calculator(run["id"])
-            new_run = [
-                run["model"],
-                f"{str(run["prompt"])[:20]}...",
-                round(run_info.calculate_f1_macro(), 4),
-                round(run_info.calculate_f1_micro(), 4),
-                round(run_info.calculate_precision(), 4),
-                round(run_info.calculate_recall(), 4),
-                run_info.calculate_true_positives(),
-                run_info.calculate_true_negatives(),
-                run_info.calculate_false_positives(),
-                run_info.calculate_false_negatives()
-            ]
-            summary[f"{run["id"]}"] = new_run
-
-        return summary

@@ -7,7 +7,6 @@ from rich.text import Text
 
 from config import BACK_TO_MENU_COMMANDS
 from error_handling import BackToMenu
-from evaluations.f1_calculation import F1Calculator
 from tui.tui_io import TuiIO
 
 
@@ -364,27 +363,28 @@ class Tui:  # pylint: disable=too-many-public-methods
             JSON.from_data(output, indent=2, ensure_ascii=False, highlight=True)
         )
 
-    def calculate_f1_score(self, run_id=None):
-        """Calculates F1 score for the given llm run."""
-        f1_calculator = F1Calculator(run_id=run_id)
-
-        if not f1_calculator.llm_output:
-            self.io.output(
-                f"\nAjolla {run_id} ei ole onnistuneita tuloksia, F1-arvoja ei voi laskea."
-            )
-            return
-
+    def print_f1_score(self, run_id, metrics):
+        """Prints the calculated F1 metrics for an evaluation run."""
         self.io.output("\n--- F1-arvojen laskenta ---")
         self.io.output(f"Ajon {run_id} F1-arvot:")
-        self.io.output(f"True Positives: {f1_calculator.calculate_true_positives()}")
-        self.io.output(f"False Positives: {f1_calculator.calculate_false_positives()}")
-        self.io.output(f"True Negatives: {f1_calculator.calculate_true_negatives()}")
-        self.io.output(f"False Negatives: {f1_calculator.calculate_false_negatives()}")
+        self.io.output(f"True Positives: {metrics['true_positives']}")
+        self.io.output(f"False Positives: {metrics['false_positives']}")
+        self.io.output(f"True Negatives: {metrics['true_negatives']}")
+        self.io.output(f"False Negatives: {metrics['false_negatives']}")
+        self.io.output(f"F1 score (micro): {metrics['f1_micro']}")
+        self.io.output(f"F1 score (macro): {metrics['f1_macro']}")
+        self.io.output(f"Precision: {metrics['precision']}")
+        self.io.output(f"Recall: {metrics['recall']}")
 
-        self.io.output(f"F1 score (micro): {f1_calculator.calculate_f1_micro()}")
-        self.io.output(f"F1 score (macro): {f1_calculator.calculate_f1_macro()}")
-        self.io.output(f"Precision: {f1_calculator.calculate_precision()}")
-        self.io.output(f"Recall: {f1_calculator.calculate_recall()}")
+    def print_f1_unavailable(self, run_id):
+        """Prints a message when a run has no successful results to score."""
+        self.io.output(
+            f"\nAjolla {run_id} ei ole onnistuneita tuloksia, F1-arvoja ei voi laskea."
+        )
+
+    def print_run_has_no_output(self, run_id):
+        """Prints a message when a run has no output."""
+        self.io.output(f"Ajolla {run_id} ei ole tuloksia.")
 
     def print_batch_summary(self, completed_count, failed_count):
         """Prints a summary for batch processing."""
