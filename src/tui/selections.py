@@ -63,6 +63,23 @@ class TuiSelections(TuiComponent):  # pylint: disable=abstract-method
 
             return selection, start
 
+    @staticmethod
+    def _parse_and_validate_ids(selection, valid_ids, single=False):
+        """Parse selected IDs and return them with any IDs not in the valid set."""
+        try:
+            ids = (
+                [int(selection)]
+                if single
+                else [int(part) for part in selection.split(",")]
+            )
+        except ValueError:
+            return None, []
+
+        invalid_ids = [
+            selected_id for selected_id in ids if selected_id not in valid_ids
+        ]
+        return ids, invalid_ids
+
     def ask_document_ids(self, documents, limit=None):
         """Shows documents and returns the selected document id."""
         if not documents:
@@ -90,13 +107,10 @@ class TuiSelections(TuiComponent):  # pylint: disable=abstract-method
             if selection == "all":
                 return ",".join(str(document["id"]) for document in documents)
 
-            try:
-                ids = (
-                    [int(selection)]
-                    if single_document
-                    else [int(part) for part in selection.split(",")]
-                )
-            except ValueError:
+            ids, invalid_ids = self._parse_and_validate_ids(
+                selection, valid_ids, single=single_document
+            )
+            if ids is None:
                 message = (
                     "Väärä syöte. Anna yhden tiedoston ID tai x."
                     if single_document
@@ -105,9 +119,8 @@ class TuiSelections(TuiComponent):  # pylint: disable=abstract-method
                 self.io.output(message)
                 continue
 
-            invalid = [i for i in ids if i not in valid_ids]
-            if invalid:
-                self.io.output(f"Tuntemattomat ID:t: {invalid}")
+            if invalid_ids:
+                self.io.output(f"Tuntemattomat ID:t: {invalid_ids}")
                 continue
 
             return selection
@@ -126,15 +139,13 @@ class TuiSelections(TuiComponent):  # pylint: disable=abstract-method
                 "\nAnna konseptien ID numerot pilkulla erotettuna (esim. 1, 2, 3): "
             )
 
-            try:
-                ids = [int(part) for part in concept_ids.split(",")]
-            except ValueError:
+            ids, invalid_ids = self._parse_and_validate_ids(concept_ids, valid_ids)
+            if ids is None:
                 self.io.output("Väärä syöte. Anna ID-numerot pilkulla erotettuna.")
                 continue
 
-            invalid = [i for i in ids if i not in valid_ids]
-            if invalid:
-                self.io.output(f"Tuntemattomat ID:t: {invalid}")
+            if invalid_ids:
+                self.io.output(f"Tuntemattomat ID:t: {invalid_ids}")
                 continue
 
             return concept_ids
@@ -175,15 +186,13 @@ class TuiSelections(TuiComponent):  # pylint: disable=abstract-method
                 next_page_prompt,
                 start,
             )
-            try:
-                ids = [int(part) for part in selection.split(",")]
-            except ValueError:
+            ids, invalid_ids = self._parse_and_validate_ids(selection, valid_ids)
+            if ids is None:
                 self.io.output("Väärä syöte. Anna ID-numerot pilkulla erotettuna.")
                 continue
 
-            invalid = [run_id for run_id in ids if run_id not in valid_ids]
-            if invalid:
-                self.io.output(f"Tuntemattomat ID:t: {invalid}")
+            if invalid_ids:
+                self.io.output(f"Tuntemattomat ID:t: {invalid_ids}")
                 continue
 
             return selection

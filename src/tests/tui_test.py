@@ -53,6 +53,30 @@ class TestTui(unittest.TestCase):
         self.assertIn("Väärä syöte", output)
         self.assertIn("Tuntemattomat ID:t: [99]", output)
 
+    def test_ask_document_ids_retries_after_invalid_and_unknown_ids(self):
+        documents = [{"id": 1}, {"id": 2}]
+        with (
+            patch.object(self.tui, "print_documents"),
+            patch.object(self.io, "input", side_effect=["abc", "99", "1, 2"]),
+        ):
+            selection = self.tui.ask_document_ids(documents)
+
+        self.assertEqual("1, 2", selection)
+        output = "".join(self.io.outputs)
+        self.assertIn("Väärä syöte", output)
+        self.assertIn("Tuntemattomat ID:t: [99]", output)
+
+    def test_ask_single_document_rejects_multiple_ids(self):
+        documents = [{"id": 1}, {"id": 2}]
+        with (
+            patch.object(self.tui, "print_documents"),
+            patch.object(self.io, "input", side_effect=["1,2", "2"]),
+        ):
+            selection = self.tui.ask_document_ids(documents, limit=1)
+
+        self.assertEqual("2", selection)
+        self.assertIn("Anna yhden tiedoston ID", "".join(self.io.outputs))
+
     def test_print_failed_batch_summary(self):
         self.tui.print_failed_batch_summary([(1, 2), (3, 4)])
 
