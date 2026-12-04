@@ -247,6 +247,14 @@ class App:  # pylint: disable=too-many-instance-attributes
         self.selected_prompt = self.prompts.select_prompt(prompt_id)
         self.tui.io.output(f"Käytettävä prompti: {prompt_id}")
 
+    def _read_menu_command(self) -> int | None:
+        """Read and parse a menu command, reporting non-numeric input."""
+        try:
+            return int(self.tui.io.input("\nAnna komento: "))
+        except ValueError:
+            self.tui.io.output("Väärä syöte. Syötä vain jokin komentonumero.")
+            return None
+
     def main(self):
         """Runs the application command loop."""
         commands = {
@@ -263,15 +271,15 @@ class App:  # pylint: disable=too-many-instance-attributes
 
         while True:
             self.print_instructions()
-            try:
-                command = int(input("\nAnna komento: "))
-            except ValueError:
-                print("Väärä syöte. Syötä vain jokin komentonumero.")
+            command = self._read_menu_command()
+            if command is None:
                 continue
             if command == 0:
                 break
             if command not in commands:
-                print("Tuntematon komento, syötä jokin ohjelman komennoista.")
+                self.tui.io.output(
+                    "Tuntematon komento, syötä jokin ohjelman komennoista."
+                )
                 continue
             executable = commands[command]
             try:
