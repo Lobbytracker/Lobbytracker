@@ -3,6 +3,7 @@ from unittest.mock import patch
 
 from rich.console import Console
 
+from tui.selections import PromptSelection
 from tui.theme import TUI_THEME
 from tui.tui import Tui
 
@@ -48,7 +49,7 @@ class TestTui(unittest.TestCase):
         ):
             ids = self.tui.ask_run_ids(runs)
 
-        self.assertEqual("67", ids)
+        self.assertEqual([67], ids)
         output = "".join(self.io.outputs)
         self.assertIn("Väärä syöte", output)
         self.assertIn("Tuntemattomat ID:t: [99]", output)
@@ -61,7 +62,7 @@ class TestTui(unittest.TestCase):
         ):
             selection = self.tui.ask_document_ids(documents)
 
-        self.assertEqual("1, 2", selection)
+        self.assertEqual([1, 2], selection)
         output = "".join(self.io.outputs)
         self.assertIn("Väärä syöte", output)
         self.assertIn("Tuntemattomat ID:t: [99]", output)
@@ -74,8 +75,28 @@ class TestTui(unittest.TestCase):
         ):
             selection = self.tui.ask_document_ids(documents, limit=1)
 
-        self.assertEqual("2", selection)
+        self.assertEqual([2], selection)
         self.assertIn("Anna yhden tiedoston ID", "".join(self.io.outputs))
+
+    def test_ask_all_documents_returns_integer_ids(self):
+        documents = [{"id": 1}, {"id": 2}]
+        with (
+            patch.object(self.tui, "print_documents"),
+            patch.object(self.io, "input", return_value="all"),
+        ):
+            selection = self.tui.ask_document_ids(documents)
+
+        self.assertEqual([1, 2], selection)
+
+    def test_ask_prompt_selection_returns_named_result(self):
+        prompts = [{"id": 2}]
+        with (
+            patch.object(self.tui, "print_prompts"),
+            patch.object(self.io, "input", return_value="2D"),
+        ):
+            selection = self.tui.ask_prompt_selection(prompts)
+
+        self.assertEqual(PromptSelection(prompt_id=2, make_default=True), selection)
 
     def test_print_failed_batch_summary(self):
         self.tui.print_failed_batch_summary([(1, 2), (3, 4)])

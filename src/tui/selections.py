@@ -1,4 +1,5 @@
 import re
+from dataclasses import dataclass
 
 from config import BACK_TO_MENU_COMMANDS
 from error_handling import BackToMenu
@@ -6,10 +7,18 @@ from tui.base import TuiComponent
 from tui.theme import highlighted_text
 
 
+@dataclass(frozen=True)
+class PromptSelection:
+    """Prompt ID and whether it should become the default."""
+
+    prompt_id: int
+    make_default: bool
+
+
 class TuiSelections(TuiComponent):  # pylint: disable=abstract-method
     """Handle terminal input and selection flows for the TUI."""
 
-    def ask(self, prompt: str):
+    def ask(self, prompt: str) -> str:
         """Prompt for user input."""
         while True:
             try:
@@ -42,7 +51,9 @@ class TuiSelections(TuiComponent):  # pylint: disable=abstract-method
             )
         )
 
-    def show_next_items(self, items, render_page, prompt, next_page_prompt, start=0):
+    def show_next_items(
+        self, items, render_page, prompt, next_page_prompt, start=0
+    ) -> tuple[str, int]:
         """Prints pages of items and returns the selection and next page index."""
         while True:
             page = items[start : start + 10]
@@ -64,7 +75,9 @@ class TuiSelections(TuiComponent):  # pylint: disable=abstract-method
             return selection, start
 
     @staticmethod
-    def _parse_and_validate_ids(selection, valid_ids, single=False):
+    def _parse_and_validate_ids(
+        selection: str, valid_ids: set[int], single: bool = False
+    ) -> tuple[list[int] | None, list[int]]:
         """Parse selected IDs and return them with any IDs not in the valid set."""
         try:
             ids = (
@@ -80,8 +93,8 @@ class TuiSelections(TuiComponent):  # pylint: disable=abstract-method
         ]
         return ids, invalid_ids
 
-    def ask_document_ids(self, documents, limit=None):
-        """Shows documents and returns the selected document id."""
+    def ask_document_ids(self, documents, limit=None) -> list[int] | None:
+        """Shows documents and returns the selected document IDs."""
         if not documents:
             self.io.output("Ei valittavia tiedostoja")
             return None
@@ -105,7 +118,7 @@ class TuiSelections(TuiComponent):  # pylint: disable=abstract-method
                 start,
             )
             if selection == "all":
-                return ",".join(str(document["id"]) for document in documents)
+                return [document["id"] for document in documents]
 
             ids, invalid_ids = self._parse_and_validate_ids(
                 selection, valid_ids, single=single_document
@@ -123,9 +136,9 @@ class TuiSelections(TuiComponent):  # pylint: disable=abstract-method
                 self.io.output(f"Tuntemattomat ID:t: {invalid_ids}")
                 continue
 
-            return selection
+            return ids
 
-    def ask_concept_ids(self, concepts):
+    def ask_concept_ids(self, concepts) -> list[int] | None:
         """Shows concepts and returns the concept ids."""
         if not concepts:
             self.io.output("Ei valittavia konsepteja")
@@ -148,9 +161,9 @@ class TuiSelections(TuiComponent):  # pylint: disable=abstract-method
                 self.io.output(f"Tuntemattomat ID:t: {invalid_ids}")
                 continue
 
-            return concept_ids
+            return ids
 
-    def ask_golden_standards_for_documents(self, golden_standards):
+    def ask_golden_standards_for_documents(self, golden_standards) -> list[int] | None:
         """Asks user which documents to search golden standards from."""
         if not golden_standards:
             self.io.output("Ei valittavia golden standardeja")
@@ -163,7 +176,7 @@ class TuiSelections(TuiComponent):  # pylint: disable=abstract-method
             except ValueError:
                 self.io.output("Väärä syöte. Anna ID-numerot pilkulla erotettuna.")
 
-    def ask_run_ids(self, runs):
+    def ask_run_ids(self, runs) -> list[int] | None:
         """Shows runs and returns the selected run ids."""
         if not runs:
             self.io.output("Ei valittavia ajoja")
@@ -195,12 +208,12 @@ class TuiSelections(TuiComponent):  # pylint: disable=abstract-method
                 self.io.output(f"Tuntemattomat ID:t: {invalid_ids}")
                 continue
 
-            return selection
+            return ids
 
-    def ask_prompt_selection(self, prompts):
-        """Shows prompts. Returns (prompt_id, make_default), or None.
+    def ask_prompt_selection(self, prompts) -> PromptSelection | None:
+        """Shows prompts and returns the selected prompt, or None.
 
-        "2" -> (2, False)    "2d" or "2D" -> (2, True)
+        "2" selects prompt 2; "2d" or "2D" also makes it the default.
         """
         if not prompts:
             self.io.output("Ei valittavia prompteja")
@@ -228,4 +241,7 @@ class TuiSelections(TuiComponent):  # pylint: disable=abstract-method
                 self.io.output(f"Tuntematon ID: {prompt_id}")
                 continue
 
-            return prompt_id, match.group(2) is not None
+            return PromptSelection(
+                prompt_id=prompt_id,
+                make_default=match.group(2) is not None,
+            )

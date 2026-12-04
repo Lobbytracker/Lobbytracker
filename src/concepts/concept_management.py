@@ -16,11 +16,9 @@ class ConceptManager:
         """Returns all concepts from the database."""
         return asyncio.run(db.get_concepts())
 
-    def select_concepts(self, concept_ids: str):
+    def select_concepts(self, concept_ids: list[int]):
         """Retrieves all concepts with the given ids."""
-
-        selected_ids = [int(value.strip()) for value in concept_ids.split(",")]
-
+        selected_ids = set(concept_ids)
         selected_concepts = [
             concept for concept in self.all_concepts if concept["id"] in selected_ids
         ]

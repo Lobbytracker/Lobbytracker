@@ -1,9 +1,11 @@
 import unittest
 
+from evaluations.run_manager import RunManager
 from populate_test_data import (
     populate_evaluation_runs_test_data,
     populate_llm_output_test_data,
 )
+
 
 class TestEvaluationRuns(unittest.TestCase):
     def setUp(self):
@@ -59,6 +61,12 @@ class TestEvaluationRuns(unittest.TestCase):
     def test_evaluation_runs_have_unique_ids(self):
         run_ids = [run["id"] for run in self.evaluation_runs]
         self.assertEqual(len(run_ids), len(set(run_ids)))
+
+    def test_run_manager_get_by_ids(self):
+        manager = RunManager(all_runs=self.evaluation_runs)
+        expected = [run for run in self.evaluation_runs if run["id"] in {1, 2}]
+
+        self.assertEqual(expected, manager.get_by_ids([1, 2]))
 
     def test_llm_output_linked_to_run_id(self):
         run_ids = {run["id"] for run in self.evaluation_runs}

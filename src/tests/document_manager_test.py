@@ -17,7 +17,7 @@ class TestDocumentManager(unittest.TestCase):
 
     def test_get_by_ids(self):
         correct = self.documents[0:3]
-        ids = self.manager.get_by_ids("1,2,3")
+        ids = self.manager.get_by_ids([1, 2, 3])
         self.assertEqual(correct, ids)
 
     def test_get_all_ids(self):

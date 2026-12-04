@@ -10,11 +10,11 @@ class TestConceptManager(unittest.TestCase):
         self.manager = ConceptManager(all_concepts=self.concepts)
 
     def test_select_one_concepts(self):
-        selected = self.manager.select_concepts("2")
+        selected = self.manager.select_concepts([2])
         self.assertEqual([self.concepts[1]], selected)
 
     def test_select_many_concepts(self):
-        selected = self.manager.select_concepts("1,3")
+        selected = self.manager.select_concepts([1, 3])
         self.assertEqual([self.concepts[0], self.concepts[2]], selected)
 
     def test_get_all_ids(self):

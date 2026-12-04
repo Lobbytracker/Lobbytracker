@@ -183,8 +183,8 @@ class App:  # pylint: disable=too-many-instance-attributes
         runs = self.runs.get_preview_info()
         run_ids = self.tui.ask_run_ids(runs)
         if run_ids is not None:
-            for run_id in run_ids.split(","):
-                self.calculate_f1(int(run_id))
+            for run_id in run_ids:
+                self.calculate_f1(run_id)
 
     def compare_runs(self):
         """Displays the evaluation run summaries."""
@@ -233,7 +233,8 @@ class App:  # pylint: disable=too-many-instance-attributes
         result = self.tui.ask_prompt_selection(self.prompts.all_prompts)
         if result is None:
             return
-        prompt_id, make_default = result
+        prompt_id = result.prompt_id
+        make_default = result.make_default
 
         if make_default:
             try:

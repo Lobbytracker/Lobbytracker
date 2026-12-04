@@ -27,10 +27,10 @@ class RunManager:
 
         return self.all_runs[::-1][start : start + 10]
 
-    def get_by_ids(self, selected_ids: str):
+    def get_by_ids(self, selected_ids: list[int]):
         """Returns all runs that contain the given ids."""
-        ids_to_list = [int(value.strip()) for value in str(selected_ids).split(",")]
-        return [run for run in self.all_runs if run["id"] in ids_to_list]
+        selected_ids_set = set(selected_ids)
+        return [run for run in self.all_runs if run["id"] in selected_ids_set]
 
     def get_all_ids(self):
         """Returns the ids of all runs as a set."""
@@ -82,7 +82,7 @@ class RunManager:
             "recall": run_info.calculate_recall(),
         }
 
-    def get_summary_info(self, run_ids: str):
+    def get_summary_info(self, run_ids: list[int]):
         """Returns the summary info for the given runs."""
         runs = self.get_by_ids(run_ids)
         summary = {}
@@ -103,7 +103,7 @@ class RunManager:
             metrics = self._calculate_f1_metrics(run_info)
             new_run = [
                 run["model"],
-                f"{str(run["prompt"])[:20]}...",
+                f"{str(run['prompt'])[:20]}...",
                 round(metrics["f1_macro"], 4),
                 round(metrics["f1_micro"], 4),
                 round(metrics["precision"], 4),
@@ -113,7 +113,7 @@ class RunManager:
                 metrics["false_positives"],
                 metrics["false_negatives"],
             ]
-            summary[f"{run["id"]}"] = new_run
+            summary[f"{run['id']}"] = new_run
 
         return summary
 

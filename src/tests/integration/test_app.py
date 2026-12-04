@@ -1,4 +1,4 @@
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 from app import App
 from evaluations.run_manager import RunManager
@@ -95,3 +95,42 @@ def test_calculate_f1_reports_no_successful_results():  # vibecoded test
         app.calculate_f1(42)
 
     tui.print_f1_unavailable.assert_called_once_with(42)
+
+
+def test_print_runs_passes_integer_ids_to_f1_calculation():
+    tui = Mock()
+    tui.ask_run_ids.return_value = [1, 2]
+    runs = Mock()
+    runs.get_preview_info.return_value = [{"id": 1}, {"id": 2}]
+    app = App(
+        tui=tui,
+        documents=None,
+        concepts=None,
+        golden_standards=None,
+        runs=runs,
+        prompts=None,
+    )
+    app.calculate_f1 = Mock()
+
+    app.print_runs()
+
+    app.calculate_f1.assert_has_calls([call(1), call(2)])
+
+
+def test_compare_runs_passes_integer_ids_to_summary():
+    tui = Mock()
+    tui.ask_run_ids.return_value = [1, 2]
+    runs = Mock()
+    runs.get_preview_info.return_value = [{"id": 1}, {"id": 2}]
+    app = App(
+        tui=tui,
+        documents=None,
+        concepts=None,
+        golden_standards=None,
+        runs=runs,
+        prompts=None,
+    )
+
+    app.compare_runs()
+
+    runs.get_summary_info.assert_called_once_with([1, 2])

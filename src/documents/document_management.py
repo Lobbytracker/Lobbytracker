@@ -26,11 +26,13 @@ class DocumentManager:
 
         return self.all_documents[start:end]
 
-    def get_by_ids(self, selected_ids: str):
+    def get_by_ids(self, selected_ids: list[int]):
         """Returns all documents that contain the given ids."""
-        ids_to_list = [int(value.strip()) for value in str(selected_ids).split(",")]
+        selected_ids_set = set(selected_ids)
         return [
-            document for document in self.all_documents if document["id"] in ids_to_list
+            document
+            for document in self.all_documents
+            if document["id"] in selected_ids_set
         ]
 
     def get_all_ids(self):
