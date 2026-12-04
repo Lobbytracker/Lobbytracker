@@ -155,7 +155,14 @@ async def create_evaluation_run(model, prompt, database_url=DATABASE_URL):
     conn = await asyncpg.connect(database_url)
     try:
         await conn.execute(
-            "INSERT INTO prompts (prompt) VALUES ($1) ON CONFLICT (prompt) DO NOTHING",
+            """
+            INSERT INTO prompts (prompt)
+            SELECT $1
+            WHERE NOT EXISTS (
+                SELECT 1 FROM prompts WHERE prompt = $1
+            )
+            ON CONFLICT (prompt) DO NOTHING
+            """,
             prompt,
         )
         return await conn.fetchval(

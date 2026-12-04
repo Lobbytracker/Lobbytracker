@@ -1,4 +1,5 @@
 from unittest import IsolatedAsyncioTestCase
+from uuid import uuid4
 
 import asyncpg
 
@@ -59,6 +60,33 @@ class TestRunOutputs(IsolatedAsyncioTestCase):
 
 
 class TestEvaluationRuns(IsolatedAsyncioTestCase):
+    async def test_reusing_a_prompt_does_not_consume_a_prompt_id(self):
+        conn = await asyncpg.connect(TEST_DATABASE_URL)
+        self.addAsyncCleanup(conn.close)
+        prompt = f"sequence-test-{uuid4()}"
+        next_prompt = f"sequence-test-{uuid4()}"
+
+        prompt_id = await db_calls.add_prompt(prompt, database_url=TEST_DATABASE_URL)
+        self.addAsyncCleanup(
+            conn.execute, "DELETE FROM prompts WHERE prompt = $1", prompt
+        )
+
+        run_id = await db_calls.create_evaluation_run(
+            "test_model", prompt, TEST_DATABASE_URL
+        )
+        self.addAsyncCleanup(
+            conn.execute, "DELETE FROM evaluationRuns WHERE id = $1", run_id
+        )
+
+        next_prompt_id = await db_calls.add_prompt(
+            next_prompt, database_url=TEST_DATABASE_URL
+        )
+        self.addAsyncCleanup(
+            conn.execute, "DELETE FROM prompts WHERE prompt = $1", next_prompt
+        )
+
+        self.assertEqual(prompt_id + 1, next_prompt_id)
+
     async def create_test_run(self):
         conn = await asyncpg.connect(TEST_DATABASE_URL)
         self.addAsyncCleanup(conn.close)

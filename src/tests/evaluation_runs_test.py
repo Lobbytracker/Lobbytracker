@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import AsyncMock, patch
 
 from evaluations.run_manager import RunManager
 from populate_test_data import (
@@ -67,6 +68,18 @@ class TestEvaluationRuns(unittest.TestCase):
         expected = [run for run in self.evaluation_runs if run["id"] in {1, 2}]
 
         self.assertEqual(expected, manager.get_by_ids([1, 2]))
+
+    def test_run_manager_checks_output_synchronously(self):
+        manager = RunManager(all_runs=self.evaluation_runs)
+
+        for expected in (True, False):
+            with patch(
+                "evaluations.run_manager.db.run_has_output",
+                new_callable=AsyncMock,
+                return_value=expected,
+            ) as run_has_output:
+                self.assertEqual(expected, manager.run_has_output(42))
+                run_has_output.assert_awaited_once_with(42)
 
     def test_llm_output_linked_to_run_id(self):
         run_ids = {run["id"] for run in self.evaluation_runs}

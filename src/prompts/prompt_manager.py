@@ -1,8 +1,17 @@
 import asyncio
+
+import asyncpg
+
 import db.db_calls as db
+
+
+class PromptAlreadyExistsError(Exception):
+    """Raised when a prompt with the same text already exists."""
+
 
 class PromptManager:
     """Class for managing prompt information."""
+
     def __init__(self, all_prompts=None):
         if all_prompts is None:
             self.all_prompts = self.get_all_from_db()
@@ -31,6 +40,16 @@ class PromptManager:
         """Sets the default in the database and refreshes the list."""
         asyncio.run(db.set_default_prompt(prompt_id))
         self.refresh()
+
+    def add_prompt(self, prompt: str) -> int:
+        """Adds a prompt and refreshes the cached prompt list."""
+        try:
+            prompt_id = asyncio.run(db.add_prompt(prompt))
+        except asyncpg.exceptions.UniqueViolationError as error:
+            raise PromptAlreadyExistsError from error
+
+        self.refresh()
+        return prompt_id
 
     def get_all_ids(self):
         """Get all prompt IDs."""

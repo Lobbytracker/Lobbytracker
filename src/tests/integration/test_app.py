@@ -2,6 +2,7 @@ from unittest.mock import Mock, call, patch
 
 from app import App
 from evaluations.run_manager import RunManager
+from prompts.prompt_manager import PromptAlreadyExistsError
 from tui.tui import Tui
 
 
@@ -53,9 +54,10 @@ def test_calculate_f1_passes_metrics_to_tui():  # vibecoded test
         prompts=None,
     )
 
-    with patch("app.asyncio.run", return_value=True):
-        app.calculate_f1(42)
+    runs.run_has_output.return_value = True
+    app.calculate_f1(42)
 
+    runs.run_has_output.assert_called_once_with(42)
     tui.print_f1_score.assert_called_once_with(42, metrics)
 
 
@@ -71,9 +73,10 @@ def test_calculate_f1_reports_run_without_output():  # vibecoded test
         prompts=None,
     )
 
-    with patch("app.asyncio.run", return_value=False):
-        app.calculate_f1(42)
+    runs.run_has_output.return_value = False
+    app.calculate_f1(42)
 
+    runs.run_has_output.assert_called_once_with(42)
     tui.print_run_has_no_output.assert_called_once_with(42)
     runs.get_f1_info.assert_not_called()
 
@@ -91,9 +94,10 @@ def test_calculate_f1_reports_no_successful_results():  # vibecoded test
         prompts=None,
     )
 
-    with patch("app.asyncio.run", return_value=True):
-        app.calculate_f1(42)
+    runs.run_has_output.return_value = True
+    app.calculate_f1(42)
 
+    runs.run_has_output.assert_called_once_with(42)
     tui.print_f1_unavailable.assert_called_once_with(42)
 
 
@@ -134,3 +138,21 @@ def test_compare_runs_passes_integer_ids_to_summary():
     app.compare_runs()
 
     runs.get_summary_info.assert_called_once_with([1, 2])
+
+
+def test_add_prompt_delegates_persistence_and_handles_duplicates():
+    prompt = "Skibidi bibiibibi bop yes yes yes brainrot brrr"
+    tui = Mock()
+    tui.ask.side_effect = [prompt, prompt]
+    prompts = Mock()
+    prompts.add_prompt.side_effect = [PromptAlreadyExistsError(), 42]
+    app = App(tui, None, None, None, None, prompts)
+
+    app.add_prompt()
+
+    assert prompts.add_prompt.call_args_list == [call(prompt), call(prompt)]
+    prompts.refresh.assert_not_called()
+    assert tui.io.output.call_args_list == [
+        call("Tämä prompti on jo olemassa."),
+        call("Prompti lisätty (id 42)."),
+    ]

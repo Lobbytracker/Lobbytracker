@@ -1,9 +1,10 @@
 import unittest
 from unittest.mock import AsyncMock, patch
 
-import populate_test_data
+import asyncpg
 
-from prompts.prompt_manager import PromptManager
+import populate_test_data
+from prompts.prompt_manager import PromptAlreadyExistsError, PromptManager
 
 
 class TestPromptManager(unittest.TestCase):
@@ -34,3 +35,39 @@ class TestPromptManager(unittest.TestCase):
 
         self.assertEqual(self.prompts[0], selected)
         get_default_prompt.assert_awaited_once_with()
+
+    def test_add_prompt_persists_and_refreshes(self):
+        with (
+            patch(
+                "prompts.prompt_manager.db.add_prompt", new_callable=AsyncMock
+            ) as add_prompt,
+            patch.object(self.manager, "refresh") as refresh,
+        ):
+            add_prompt.return_value = 42
+            prompt_id = self.manager.add_prompt(
+                "Skibidi bibiibibi bop yes yes yes brainrot brrr"
+            )
+
+        self.assertEqual(42, prompt_id)
+        add_prompt.assert_awaited_once_with(
+            "Skibidi bibiibibi bop yes yes yes brainrot brrr"
+        )
+        refresh.assert_called_once_with()
+
+    def test_add_prompt_translates_duplicate_error(self):
+        duplicate_error = asyncpg.exceptions.UniqueViolationError("duplicate prompt")
+        with (
+            patch(
+                "prompts.prompt_manager.db.add_prompt", new_callable=AsyncMock
+            ) as add_prompt,
+            patch.object(self.manager, "refresh") as refresh,
+        ):
+            add_prompt.side_effect = duplicate_error
+
+            with self.assertRaises(PromptAlreadyExistsError) as raised:
+                self.manager.add_prompt(
+                    "Skibidi bibiibibi bop yes yes yes brainrot brrr"
+                )
+
+        self.assertIs(raised.exception.__cause__, duplicate_error)
+        refresh.assert_not_called()

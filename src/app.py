@@ -1,6 +1,3 @@
-import asyncio
-
-import asyncpg
 import openai
 
 from ai.ai import LlmManager
@@ -12,8 +9,8 @@ from config import (
     DEFAULT_PROVIDER,
     MIN_PROMPT_LENGTH,
 )
-from db.db_calls import add_prompt
 from error_handling import BackToMenu
+from prompts.prompt_manager import PromptAlreadyExistsError
 
 
 class App:  # pylint: disable=too-many-instance-attributes
@@ -94,11 +91,10 @@ class App:  # pylint: disable=too-many-instance-attributes
                 continue
 
             try:
-                prompt_id = asyncio.run(add_prompt(input_prompt))
-            except asyncpg.exceptions.UniqueViolationError:
+                prompt_id = self.prompts.add_prompt(input_prompt)
+            except PromptAlreadyExistsError:
                 self.tui.io.output("Tämä prompti on jo olemassa.")
                 continue
-            self.prompts.refresh()
             self.tui.io.output(f"Prompti lisätty (id {prompt_id}).")
             return
 
@@ -215,9 +211,9 @@ class App:  # pylint: disable=too-many-instance-attributes
         run_id, _, _ = batch_manager.batch_call()
         self.calculate_f1(run_id)
 
-    def calculate_f1(self, run_id=None):
+    def calculate_f1(self, run_id: int) -> None:
         """Calculates the F1 score for the given evaluation run."""
-        run_output = asyncio.run(self.runs.run_has_output(run_id))
+        run_output = self.runs.run_has_output(run_id)
         if not run_output:
             self.tui.print_run_has_no_output(run_id)
             return
