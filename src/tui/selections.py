@@ -1,0 +1,222 @@
+import re
+
+from config import BACK_TO_MENU_COMMANDS
+from error_handling import BackToMenu
+from tui.base import TuiComponent
+from tui.theme import highlighted_text
+
+
+class TuiSelections(TuiComponent):  # pylint: disable=abstract-method
+    """Handle terminal input and selection flows for the TUI."""
+
+    def ask(self, prompt: str):
+        """Prompt for user input."""
+        while True:
+            try:
+                self.print_go_back_hint()
+                value = self.io.input(prompt)
+            except KeyboardInterrupt:
+                self.io.output("\nCtrl+C does not work here. Type b to go back.")
+                continue
+            if value.strip().lower() in BACK_TO_MENU_COMMANDS:
+                raise BackToMenu
+            return value
+
+    def print_cancel_hint(self):
+        """Print instruction for cancellation."""
+        self.io.output(
+            highlighted_text(
+                "To cancel, press ",
+                "Ctrl+C, (on Windows, Ctrl+Break)",
+                surrounding_style="muted",
+            )
+        )
+
+    def print_go_back_hint(self):
+        """Print instruction for going back to menu."""
+        self.io.output(
+            highlighted_text(
+                "To get back to menu, press ",
+                "b",
+                surrounding_style="muted",
+            )
+        )
+
+    def show_next_items(self, items, render_page, prompt, next_page_prompt, start=0):
+        """Prints pages of items and returns the selection and next page index."""
+        while True:
+            page = items[start : start + 10]
+            render_page(page, start)
+            has_next_page = start + 10 < len(items)
+            selection = (
+                self.ask(next_page_prompt if has_next_page else f"{prompt}: ")
+                .strip()
+                .lower()
+            )
+
+            if selection == "x":
+                if has_next_page:
+                    start += 10
+                else:
+                    self.io.output("Ei enempää tiedostoja.")
+                continue
+
+            return selection, start
+
+    def ask_document_ids(self, documents, limit=None):
+        """Shows documents and returns the selected document id."""
+        if not documents:
+            self.io.output("Ei valittavia tiedostoja")
+            return None
+
+        valid_ids = {document["id"] for document in documents}
+        single_document = limit == 1
+        prompt = "\nAnna tiedoston ID" if single_document else "\nAnna tiedostojen ID:t"
+        next_page_prompt = (
+            "\nAnna tiedoston ID tai kirjoita x nähdäksesi seuraavat 10 tiedostoa: "
+            if single_document
+            else "\nAnna tiedostojen ID:t tai kirjoita x nähdäksesi seuraavat 10 tiedostoa: "
+        )
+        start = 0
+
+        while True:
+            selection, start = self.show_next_items(
+                documents,
+                self.print_documents,
+                prompt,
+                next_page_prompt,
+                start,
+            )
+            if selection == "all":
+                return ",".join(str(document["id"]) for document in documents)
+
+            try:
+                ids = (
+                    [int(selection)]
+                    if single_document
+                    else [int(part) for part in selection.split(",")]
+                )
+            except ValueError:
+                message = (
+                    "Väärä syöte. Anna yhden tiedoston ID tai x."
+                    if single_document
+                    else "Väärä syöte. Anna ID-numerot pilkulla erotettuna."
+                )
+                self.io.output(message)
+                continue
+
+            invalid = [i for i in ids if i not in valid_ids]
+            if invalid:
+                self.io.output(f"Tuntemattomat ID:t: {invalid}")
+                continue
+
+            return selection
+
+    def ask_concept_ids(self, concepts):
+        """Shows concepts and returns the concept ids."""
+        if not concepts:
+            self.io.output("Ei valittavia konsepteja")
+            return None
+
+        self.print_concepts(concepts)
+        valid_ids = {concept["id"] for concept in concepts}
+
+        while True:
+            concept_ids = self.ask(
+                "\nAnna konseptien ID numerot pilkulla erotettuna (esim. 1, 2, 3): "
+            )
+
+            try:
+                ids = [int(part) for part in concept_ids.split(",")]
+            except ValueError:
+                self.io.output("Väärä syöte. Anna ID-numerot pilkulla erotettuna.")
+                continue
+
+            invalid = [i for i in ids if i not in valid_ids]
+            if invalid:
+                self.io.output(f"Tuntemattomat ID:t: {invalid}")
+                continue
+
+            return concept_ids
+
+    def ask_golden_standards_for_documents(self, golden_standards):
+        """Asks user which documents to search golden standards from."""
+        if not golden_standards:
+            self.io.output("Ei valittavia golden standardeja")
+            return None
+
+        while True:
+            raw = self.ask("\nAnna tiedoston ID numerot (esim. 1, 2, 3): ")
+            try:
+                return [int(part) for part in raw.split(",")]
+            except ValueError:
+                self.io.output("Väärä syöte. Anna ID-numerot pilkulla erotettuna.")
+
+    def ask_run_ids(self, runs):
+        """Shows runs and returns the selected run ids."""
+        if not runs:
+            self.io.output("Ei valittavia ajoja")
+            return None
+
+        prompt = "\nAnna ajojen ID:t"
+        next_page_prompt = (
+            "\nLaske ajojen F1-arvot antamalla ajon ID:t pilkulla erotettuna "
+            "tai kirjoita x nähdäksesi seuraavat 10 ajoa: "
+        )
+        start = 0
+        runs = runs[::-1]
+        valid_ids = {run["id"] for run in runs}
+
+        while True:
+            selection, start = self.show_next_items(
+                runs,
+                self.print_runs,
+                prompt,
+                next_page_prompt,
+                start,
+            )
+            try:
+                ids = [int(part) for part in selection.split(",")]
+            except ValueError:
+                self.io.output("Väärä syöte. Anna ID-numerot pilkulla erotettuna.")
+                continue
+
+            invalid = [run_id for run_id in ids if run_id not in valid_ids]
+            if invalid:
+                self.io.output(f"Tuntemattomat ID:t: {invalid}")
+                continue
+
+            return selection
+
+    def ask_prompt_selection(self, prompts):
+        """Shows prompts. Returns (prompt_id, make_default), or None.
+
+        "2" -> (2, False)    "2d" or "2D" -> (2, True)
+        """
+        if not prompts:
+            self.io.output("Ei valittavia prompteja")
+            return None
+
+        valid_ids = {prompt["id"] for prompt in prompts}
+        prompt = "\nAnna promptin ID (lisää D asettaaksesi oletukseksi, esim. 2D)"
+        next_page_prompt = (
+            "\nAnna promptin ID (esim. 2 tai 2D oletukseksi) "
+            "tai kirjoita x nähdäksesi seuraavat 10 promptia: "
+        )
+        start = 0
+
+        while True:
+            selection, start = self.show_next_items(
+                prompts, self.print_prompts, prompt, next_page_prompt, start
+            )
+            match = re.fullmatch(r"(\d+)(d)?", selection)
+            if not match:
+                self.io.output("Väärä syöte. Anna ID, esim. 2 tai 2D.")
+                continue
+
+            prompt_id = int(match.group(1))
+            if prompt_id not in valid_ids:
+                self.io.output(f"Tuntematon ID: {prompt_id}")
+                continue
+
+            return prompt_id, match.group(2) is not None
