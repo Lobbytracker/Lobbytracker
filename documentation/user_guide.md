@@ -58,7 +58,7 @@ Results are displayed as JSON:
 An argument can appear in a passage that rejects it, so `present: true` and `agreement: false` can occur together.
 
 An example of the LLM output:
-![alt text](<Screenshot from 2026-12-03 11-24-42.png>)
+![Example LLM output](pictures/llm-output.png)
 
 
 ### Moving around
@@ -102,7 +102,7 @@ F1 scores compare the model's answers with the human-coded golden standard, so t
 - F1 (micro and macro), precision and recall
 
 Example output of command 8:
-![alt text](<Screenshot from 2026-12-03 11-19-45.png>)
+![Example F1 scores](pictures/f1-scores.png)
 
 Command 9 puts the results of several runs side by side, which is the way to compare models or prompts.
 
@@ -110,4 +110,4 @@ Only successful model calls are counted. A run with no successful results has no
 
 An example of command 9 comparing the results of two batch runs with the same input, but different models:
 
-![alt text](<Screenshot from 2026-12-03 13-30-51.png>)
+![Example F1 comparison](pictures/f1-comparison.png)
