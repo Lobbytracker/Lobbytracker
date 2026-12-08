@@ -1,9 +1,11 @@
-from tui.base import TuiComponent
 from tui.theme import add_id_column, create_table, highlighted_text, styled_text
+from tui.tui_io import TuiIO
 
 
-class TuiCatalogViews(TuiComponent):  # pylint: disable=abstract-method
+class TuiCatalogViews:
     """Render menu and catalog selection tables."""
+
+    io: TuiIO
 
     def print_instructions(self, selected_model: str):
         """Display the application command menu."""

@@ -1,9 +1,11 @@
-from tui.base import TuiComponent
 from tui.theme import add_id_column, create_table, format_json
+from tui.tui_io import TuiIO
 
 
-class TuiEvaluationViews(TuiComponent):  # pylint: disable=abstract-method
+class TuiEvaluationViews:
     """Render evaluation runs, results, and batch summaries."""
+
+    io: TuiIO
 
     def print_runs(self, runs: list, start: int = 0):
         """Prints runs."""

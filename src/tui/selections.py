@@ -3,8 +3,8 @@ from dataclasses import dataclass
 
 from config import BACK_TO_MENU_COMMANDS
 from error_handling import BackToMenu
-from tui.base import TuiComponent
 from tui.theme import highlighted_text
+from tui.tui_io import TuiIO
 
 
 @dataclass(frozen=True)
@@ -15,8 +15,10 @@ class PromptSelection:
     make_default: bool
 
 
-class TuiSelections(TuiComponent):  # pylint: disable=abstract-method
+class TuiSelections:
     """Handle terminal input and selection flows for the TUI."""
+
+    io: TuiIO
 
     def ask(self, prompt: str) -> str:
         """Prompt for user input."""
@@ -112,7 +114,7 @@ class TuiSelections(TuiComponent):  # pylint: disable=abstract-method
         while True:
             selection, start = self.show_next_items(
                 documents,
-                self.print_documents,
+                self.print_documents,  # pylint: disable=no-member
                 prompt,
                 next_page_prompt,
                 start,
@@ -144,7 +146,7 @@ class TuiSelections(TuiComponent):  # pylint: disable=abstract-method
             self.io.output("Ei valittavia konsepteja")
             return None
 
-        self.print_concepts(concepts)
+        self.print_concepts(concepts)  # pylint: disable=no-member
         valid_ids = {concept["id"] for concept in concepts}
 
         while True:
@@ -194,7 +196,7 @@ class TuiSelections(TuiComponent):  # pylint: disable=abstract-method
         while True:
             selection, start = self.show_next_items(
                 runs,
-                self.print_runs,
+                self.print_runs,  # pylint: disable=no-member
                 prompt,
                 next_page_prompt,
                 start,
@@ -229,7 +231,11 @@ class TuiSelections(TuiComponent):  # pylint: disable=abstract-method
 
         while True:
             selection, start = self.show_next_items(
-                prompts, self.print_prompts, prompt, next_page_prompt, start
+                prompts,
+                self.print_prompts,  # pylint: disable=no-member
+                prompt,
+                next_page_prompt,
+                start,
             )
             match = re.fullmatch(r"(\d+)(d)?", selection)
             if not match:
