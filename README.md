@@ -47,10 +47,7 @@ The application uses CSC's [Aitta](https://aitta.csc.fi/public) interface by def
 sudo apt install make
 ``` 
 
- **4.** Upload your data
- **TO DO**
-
-**5.** Start the application
+**4.** Start the application
 
 * Start the Docker container
 ```
@@ -61,10 +58,13 @@ make start
 make app
 ```
 
+**5.** For further instructions on how to use the app and upload your data there, please read the documentation.
+
 ## Documentation
 
 - [Architecture](documentation/architecture/architecture.md): project structure, technologies, and database.
 - [User guide](documentation/user_guide.md): terminology, starting the application, menu commands, and interpreting results.
+- [Deploy instructions](documentation/deploy-instructions): detailed project setup
 - [Local Ollama and LiteLLM setup](documentation/local_llm_setup.md): run a local model through LiteLLM and Lobbytracker.
 
 ## Links
