@@ -21,7 +21,7 @@ class TestF1Calculator(unittest.TestCase):
         tp = 2
         fp = 1
         fn = 1
-        f1_correct = tp / (tp + 0.5 * (fp + fn))
+        f1_correct = round(tp / (tp + 0.5 * (fp + fn)), 4)
         f1_micro = self.calculator.calculate_f1_micro()
         self.assertEqual(f1_correct, f1_micro)
 
@@ -29,21 +29,21 @@ class TestF1Calculator(unittest.TestCase):
         f1_label_0 = 0 / (0 + 0.5 * (1 + 0))
         f1_label_1 = 2 / (2 + 0.5 * (1 + 0))
 
-        f1_correct = (f1_label_0 + f1_label_1) / 2
+        f1_correct = round((f1_label_0 + f1_label_1) / 2, 4)
         f1_macro = self.calculator.calculate_f1_macro()
         self.assertEqual(f1_correct, f1_macro)
 
     def test_calculate_precision(self):
         tp = 2
         fp = 1
-        precision_correct = tp / (tp + fp)
+        precision_correct = round(tp / (tp + fp), 4)
         precision = self.calculator.calculate_precision()
         self.assertEqual(precision_correct, precision)
 
     def test_calculate_recall(self):
         tp = 2
         fn = 0
-        recall_correct = tp / (tp + fn)
+        recall_correct = round(tp / (tp + fn), 4)
         recall = self.calculator.calculate_recall()
         self.assertEqual(recall_correct, recall)
 

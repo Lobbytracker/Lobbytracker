@@ -61,21 +61,21 @@ class F1Calculator:
     def calculate_f1_micro(self):
         """Calculates the F1 score for the given LLM output and goldenstandard
         using micro averaging."""
-        return f1_score(self.golden_standard, self.llm_output, average="micro")
+        return round(f1_score(self.golden_standard, self.llm_output, average="micro"), 4)
 
     def calculate_f1_macro(self):
         """Calculates the F1 score for the given LLM output and goldenstandard
         using macro averaging."""
-        return f1_score(self.golden_standard, self.llm_output, average="macro")
+        return round(f1_score(self.golden_standard, self.llm_output, average="macro"), 4)
 
     def calculate_precision(self):
         """Calculates the precision for the given LLM output and goldenstandard."""
-        return precision_score(
+        return round(precision_score(
             self.golden_standard, self.llm_output, average="binary", zero_division=0
-        )
+        ), 4)
 
     def calculate_recall(self):
         """Calculates the recall for the given LLM output and goldenstandard."""
-        return recall_score(
+        return round(recall_score(
             self.golden_standard, self.llm_output, average="binary", zero_division=0
-        )
+        ), 4)

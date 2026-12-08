@@ -87,6 +87,7 @@ class RunManager:
         summary = {}
         summary["ids"] = [
             "model",
+            "runtime",
             "prompt",
             "F1 (macro)",
             "F1 (micro)",
@@ -102,11 +103,12 @@ class RunManager:
             metrics = self._calculate_f1_metrics(run_info)
             new_run = [
                 run["model"],
+                self.count_runtime_in_run(run["id"]),
                 f"{str(run['prompt'])[:20]}...",
-                round(metrics["f1_macro"], 4),
-                round(metrics["f1_micro"], 4),
-                round(metrics["precision"], 4),
-                round(metrics["recall"], 4),
+                metrics["f1_macro"],
+                metrics["f1_micro"],
+                metrics["precision"],
+                metrics["recall"],
                 metrics["true_positives"],
                 metrics["true_negatives"],
                 metrics["false_positives"],
