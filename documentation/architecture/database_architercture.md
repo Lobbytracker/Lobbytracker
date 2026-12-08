@@ -5,6 +5,8 @@ erDiagram
     files ||--o{ llmOutput : "document_id"
     concepts ||--o{ llmOutput : "concept_id"
     evaluationRuns ||--o{ llmOutput : "run_id"
+    prompts ||--o{ evaluationRuns : "prompt"
+
 
     files {
         int id PK
@@ -28,7 +30,7 @@ erDiagram
     evaluationRuns {
         int id PK
         text model
-        text prompt
+        text prompt FK
         timestamp start_time
         timestamp end_time
         int repetitions
@@ -42,5 +44,10 @@ erDiagram
         boolean present
         text passage
         boolean agreement
+    }
+    prompts {
+        int id PK
+        text prompt UK
+        boolean is_default
     }
 ```
