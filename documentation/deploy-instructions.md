@@ -17,7 +17,18 @@ Lobbytracker is a terminal application. It runs on your own computer and talks t
   - [4. Getting the project](#4-getting-the-project)
   - [5. Configuration (.env)](#5-configuration-env)
   - [6. Starting the database](#6-starting-the-database)
-  - [7. Uploading the data](#7-uploading-the-data)
+  - [7. Uploading your data](#7-uploading-your-data)
+    - [Overview](#overview)
+    - [Folder structure](#folder-structure)
+    - [File formats](#file-formats)
+      - [documents.csv](#documentscsv)
+      - [concepts.csv](#conceptscsv)
+      - [Golden standard (coded/)](#golden-standard-coded)
+    - [Settings](#settings)
+    - [Importing](#importing)
+    - [Checking the result](#checking-the-result)
+    - [Importing again and resetting](#importing-again-and-resetting)
+    - [Troubleshooting the import](#troubleshooting-the-import)
   - [8. Running the application](#8-running-the-application)
     - [Choosing the language model](#choosing-the-language-model)
   - [9. Using the application](#9-using-the-application)
@@ -49,7 +60,7 @@ The terminal application reads its database address from `DATABASE_URL`. If it i
 - A Linux computer (the commands below are for Ubuntu/Debian). macOS and Windows with WSL2 also work, but the install commands differ.
 - Git, Make, Docker Engine with Docker Compose v2, and uv.
 - An API key for CSC Aitta (`AITTA_API_KEY`), or a LiteLLM endpoint.
-- The coded data set (documents, concepts and, for F1 scores, the golden standard). It is **not** part of this repository. See [Loading the data](#7-loading-the-data).
+- The coded data set (documents, concepts and, for F1 scores, the golden standard). It is **not** part of this repository. See [Uploading your data](#7-uploading-your-data).
 
 Python 3.12 or newer is required. You do not need to install it yourself: uv downloads a suitable version when you run `uv sync`.
 
@@ -137,15 +148,19 @@ Open `.env` in a text editor and fill in the values.
 | `LITELLM_BASE_URL` | LiteLLM API address used by the terminal application | Default `http://localhost:4000/v1` |
 | `LITELLM_DOCKER_BASE_URL` | LiteLLM address used from inside Docker | Default `http://host.docker.internal:4000/v1` |
 | `LITELLM_API_KEY` | LiteLLM key | Only if LiteLLM authentication is enabled |
-| `DATA_REPO_PATH` | Folder that contains the data files | Default `../data-repo/ilmastolaki_lausunnot` |
-| `METADATA_FILENAME` | Document metadata file | Default `documents.csv` |
-| `DOCUMENTS_DIR` | Folder with the document texts | Default `plain` |
-| `CONCEPTDATA_FILENAME` | Concept file | Default `concepts.csv` |
+| `DATA_REPO_PATH` | Folder that contains the data files | Optional. Default `data-repo/ilmastolaki_lausunnot` inside the project. See [Settings](#settings) |
+| `METADATA_FILENAME` | Document metadata file | Optional. Default `documents.csv` |
+| `DOCUMENTS_DIR` | Folder with the document texts | Optional. Default `plain` |
+| `CONCEPTDATA_FILENAME` | Concept file | Optional. Default `concepts.csv` |
 
 **Important:**
 
 - Keep the three `POSTGRES_*` values as they are unless you know how to change the Makefile and `DATABASE_URL` too. The `make db`, `make tables` and `make reset-db` commands and the terminal application assume the user `postgres`, the password `postgres` and the database `lobbytracker`.
 - Never commit `.env` to Git. It contains your API key. Make sure `.env` is listed in `.gitignore`.
+
+**LiteLLM setup:**
+
+For more detailed instructions for LiteLLM setup, go [here](documentation/local_llm_setup.md).
 
 ---
 
@@ -175,38 +190,153 @@ If you need to create the tables again manually, run `make init-db`.
 
 ---
 
-## 7. Uploading the data
+## 7. Uploading your data
 
-The data is stored outside the repository. Place it in a folder next to the project, so that the default path works:
+This section describes the data files Lobbytracker needs and how to load them into the database.
+
+### Overview
+
+Lobbytracker has no upload button. The data is kept in the `data-repo` folder inside the project, and import scripts read it from there into the database. The folder is mounted read-only, so the application never modifies your files.
+
+The example dataset was coded by human coders with the Discourse Network Analyzer (DNA), and the `coded/` folder is an export of that coding. If you are building your own golden standard, you can code your documents in DNA and export them in the same format, or write the tags by hand (see [File formats](#file-formats)).
+
+Three kinds of data are needed:
+
+| Data | Default location | Used for |
+|---|---|---|
+| Documents | `documents.csv` + `plain/` folder | The texts the model reads |
+| Concepts | `concepts.csv` | The claims the model looks for in each document |
+| Golden standard | `coded/` folder | Human-coded labels, needed for F1 scores |
+
+### Folder structure
+
+Place your data in a folder named `ilmastolaki_lausunnot` inside `data-repo`, so that the default path works:
 
 ```
-<parent folder>/
-├── Lobbytracker/                      (this repository)
+Lobbytracker/
 └── data-repo/
-    └── your-data-directory/
-        ├── documents.csv              (document metadata)
-        ├── plain/                     (the document texts)
-        ├── concepts.csv               (the concepts)
-        └── <golden standard file>     (human-coded labels, needed for F1 scores)
+    └── ilmastolaki_lausunnot/
+        ├── documents.csv        required: document metadata
+        ├── plain/               required: document texts
+        ├── concepts.csv         required: concepts
+        ├── coded/               required: golden standard (texts with the human codes inline)
+        ├── CODEBOOK.md          reference only: the coding rules
+        └── README.md            reference only
 ```
 
-If your data is somewhere else or the files have other names, set `DATA_REPO_PATH`, `METADATA_FILENAME`, `DOCUMENTS_DIR` and `CONCEPTDATA_FILENAME` in `.env`.
+Only the files marked "required" are imported. The other items are for reading and are ignored by `make data`.
 
-<!-- TODO: add the exact name of the golden standard file and where the data can be obtained -->
+If you use your own dataset, create a folder for it inside `data-repo/` with the same structure and set `DATA_REPO_PATH` (see [Settings](#settings)).
 
-Load everything into the database:
+### File formats
+
+All files must be saved as UTF-8, otherwise Finnish characters (ä, ö, å) are garbled.
+
+#### documents.csv
+
+One row per document. Required columns:
+
+| Column | Description |
+|---|---|
+| `id` | Document number as a whole number |
+| `author` | The organisation that wrote the statement |
+| `filename` | Name of the text file in the `plain/` folder |
+
+Other columns are ignored. Example:
+
+```
+id,author,filename
+1,AKAVA,001-AKAVA.txt
+2,Allianssi,002-Allianssi.txt
+```
+
+Every `filename` must match a file in the `plain/` folder exactly, including spaces, special characters and the `.txt` ending. The `plain/` folder holds one plain text file per document. Use `plain/` for the document texts, not `coded/`: the coded files contain tags that would end up in the text the model reads.
+
+Document numbers do not have to be consecutive. The example data skips 013 and 043.
+
+#### concepts.csv
+
+One row per concept. Required column: `concept`. Other columns are ignored, so a file with extra columns can be used as it is. The example data has these columns:
+
+```
+concept_id,concept,statement_count,document_count
+6,NO: climate law could weaken economic growth and national competitivness,26,23
+7,YES: ETS should be included in the climate law,17,17
+8,"NO: law is unnecessary, EU legislation and strategies suffice",19,19
+```
+
+Every concept must start with `YES:` or `NO:`. The prefix tells whether the concept supports (`YES`) or opposes (`NO`) the climate law. The importer stores it as the stance label and removes it from the concept text. Concepts that contain a comma must be in quotation marks, as in the third row above.
+
+Notes:
+
+- In the example data, `concept_id`, `statement_count` and `document_count` come from DNA. They are not needed for the import.
+- The database gives every concept a new number in file order. The `concept_id` column of the file is not used, so the numbers you see in the application differ from the DNA concept numbers.
+- The golden standard refers to concepts by their text. Keep the concept texts identical in `concepts.csv` and in `coded/`. The original texts contain typos (for example "competitivness" and "emissio"), and they are kept in both places. Correcting a typo in only one of them breaks the link between the two.
+- The same text can appear with both prefixes ("YES: current calculations are incorrect" and "NO: current calculations are incorrect"). These are different concepts, so keep the prefix.
+- A concept can have zero statements (for example "NO: climate panel should not have legal status"). That is allowed.
+
+#### Golden standard (coded/)
+
+The golden standard is the `coded/` folder, found inside the data folder. It was produced by human coders with the Discourse Network Analyzer (DNA) and exported as text. The folder contains one file per document, with the same filename as in `plain/`. In each file, the passages that express a concept are wrapped in a tag:
+
+```
+⟦S60 | type=DNA Statement | concept=YES: law should guide societal decision making even more | person=Name Lastname | organization=VTT | agreement=true⟧
+Kokonaisvaltainen, eri sektorit ylittävä lähestymistapa on tärkeä...
+⟦/S60⟧
+```
+
+| Part of the tag | Meaning |
+|---|---|
+| `S60` | Statement ID from DNA, closed by `⟦/S60⟧` |
+| `type=DNA Statement` | The statement type in DNA. All tags in the example data have this type |
+| `concept=` | The concept the passage expresses, with its `YES:` or `NO:` prefix |
+| `person=` | The person who made the statement. Can be empty |
+| `organization=` | The organisation that wrote the document |
+| `agreement=` | `true` if the author endorses the concept, `false` if the author rejects it |
+| text between the tags | The passage |
+
+The import reads these tags and stores, for every statement, the document, the concept, the passage and the agreement value.
+
+Requirements:
+
+- Each file in `coded/` must have the same name as its file in `plain/`.
+- The concept in each tag must be the same as a concept in `concepts.csv`, including the `YES:` or `NO:` prefix.
+- Do not edit the tag characters `⟦` and `⟧` or the closing tags.
+
+The golden standard refers to documents and concepts, so they must be imported first. `make data` does this in the right order.
+
+To evaluate another dataset, prepare the same three things: the document texts in `plain/`, the concepts in `concepts.csv`, and the human codings in `coded/` in the tag format above.
+
+### Settings
+
+If your data is somewhere else or the files have other names, set these in `.env`. If a variable is not set, the default is used.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `DATA_REPO_PATH` | `data-repo/ilmastolaki_lausunnot` | Path to the data folder |
+| `METADATA_FILENAME` | `documents.csv` | Document metadata file |
+| `DOCUMENTS_DIR` | `plain` | Folder of document texts, inside the data folder |
+| `CONCEPTDATA_FILENAME` | `concepts.csv` | Concepts file |
+
+Use an absolute path for `DATA_REPO_PATH` if you are unsure. The golden standard is read from the folder named `coded` inside the data folder.
+
+### Importing
 
 ```bash
 make data
 ```
 
-This runs three import scripts in order: documents, concepts and golden standard.
+This runs three import scripts in order: documents, concepts and golden standard. Each prints how many rows it imported. If a file is missing or has errors, the import stops with an error message (see [Troubleshooting the import](#troubleshooting-the-import)).
 
-**Check the result** with the database shell:
+### Checking the result
+
+Open the database shell:
 
 ```bash
 make db
 ```
+
+and run:
 
 ```sql
 SELECT COUNT(*) FROM files;
@@ -215,13 +345,34 @@ SELECT COUNT(*) FROM goldenStandard;
 \q
 ```
 
-All three counts should be greater than zero.
+The counts should match your data: one row in `files` per document, one row in `concepts` per concept, and one row in `goldenStandard` per coded statement. If any is zero, the import did not work.
 
-**Do not run `make data` twice on a database that already has data** unless you know the import scripts skip existing rows. To import again from scratch, use `make reset-db` (see [Resetting](#12-updating-stopping-and-resetting)).
+### Importing again and resetting
 
-For more detailed instructions regarding the data directory structure and directory path variable, check more detailed instructions [here](documentation/uploading-your-data.md)
+The import scripts add rows and do not check whether they already exist, so **do not run `make data` twice** on a database that already has data. It may create duplicates.
 
-<!-- TODO: confirm whether the import scripts are safe to run repeatedly -->
+To change your data or start over, reset the database and import again:
+
+```bash
+make reset-db
+make data
+```
+
+Resetting deletes everything in the database, including evaluation runs. Export any results you need first. See [Updating, stopping and resetting](#12-updating-stopping-and-resetting).
+
+### Troubleshooting the import
+
+| Problem | Cause and fix |
+|---|---|
+| `Metadata CSV not found` | `DATA_REPO_PATH` or `METADATA_FILENAME` is wrong |
+| `Documents directory not found` | `DATA_REPO_PATH` or `DOCUMENTS_DIR` is wrong |
+| `Concept data CSV not found` | `DATA_REPO_PATH` or `CONCEPTDATA_FILENAME` is wrong |
+| `Missing required columns` | The message lists the columns found. Check the header row of the CSV |
+| `Missing filename on CSV row N` | A document row has an empty `filename`. Row numbers count the header as row 1 |
+| `Document file not found` | The file named in `filename` is not in the documents folder. Check spelling, spaces and special characters |
+| `Concept must start with 'YES:' or 'NO:'` | Add the prefix to the concept on the row shown |
+| A document has no codings, or the golden standard import fails | Check that the file in `coded/` has the same name as in `plain/`, and that the `concept=` text in its tags is identical to `concepts.csv`, including the prefix and typos |
+| Garbled Finnish characters | Save the files as UTF-8 |
 
 ---
 
@@ -249,8 +400,7 @@ It starts on port 4000 and waits until it is ready. Then select the provider and
 
 ## 9. Using the application
 
-<!-- TODO: check the command numbers against the current menu in src/tui/tui.py -->
-For a more detailed guide go [here](documentation/user_guide.md)
+For a more detailed guide, go [here](documentation/user_guide.md).
 
 ---
 
@@ -346,10 +496,10 @@ Running `docker compose down -v` also deletes the database volume. Use `make sto
 | Port 5432 is already in use | Another PostgreSQL is running on your computer. Stop it, or change the port mapping in `compose.yaml`. |
 | Port 8000 is already in use | Another program uses that port. Stop it, or change the port mapping in `compose.yaml`. |
 | `permission denied` from Docker | Your user is not in the `docker` group. Run `sudo usermod -aG docker $USER`, then log out and back in. |
-| `make data` finds no files | `DATA_REPO_PATH` is wrong or the files have other names. Check the path and the `METADATA_FILENAME`, `DOCUMENTS_DIR` and `CONCEPTDATA_FILENAME` values in `.env`. |
+| `make data` finds no files | `DATA_REPO_PATH` is wrong or the files have other names. See [Troubleshooting the import](#troubleshooting-the-import). |
 | Model errors, 401 or 403 | `AITTA_API_KEY` is missing or wrong in `.env`. |
 | A new prompt is missing from the list | Restart the application. The list is loaded when the application starts. |
 | Every run uses the same prompt | Check which prompt is selected with command 3 and look at the "Prompti" column in the run list (command 8). |
-| Connection to the selected model fails | The model is not available. Choose another model with command 5. |
+| Connection to the selected model fails | The model is not available. Choose another model with command 4. |
 | `make tests` fails on database errors | The test database does not exist. Run `make init-test-db` once. |
 | Everything is broken after changes | `make stop`, `git pull`, `uv sync`, `make start`. If the data is wrong, `make reset-db`. |
