@@ -25,6 +25,13 @@ services:
       db:
         condition: service_healthy
 
+  ollama:
+    image: ollama/ollama
+    environment:
+      OLLAMA_HOST: "0.0.0.0:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+
   db:
     image: postgres:16
     environment:
@@ -40,4 +47,5 @@ services:
       - postgres_data:/var/lib/postgresql/data
 
 volumes:
+  ollama_data:
   postgres_data:
